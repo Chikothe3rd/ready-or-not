@@ -19,6 +19,8 @@ One path, in four steps:
 
 There is more to practice when you want it: timed tests, 51 spoken questions with recording, 12 Python tasks that run in the browser, flashcards, short lessons, and a full run through one employer's process.
 
+New visitors answer up to five short questions first: their field, the job, the papers they have, what worries them, and a quick check. It ends with one thing to do first.
+
 ## What it won't do
 
 - **It never writes an application for you.** Where an employer bans AI, as KoBold Metals does, the server refuses every request for help with the text, and no AI model sees the statement.
@@ -50,11 +52,21 @@ You need Node 22 or newer.
 ```bash
 npm install
 npm run dev        # http://localhost:3000, no setup needed
-npm test
+npm test             # the logic
 npm run build
+npm run test:browser # the whole app, in a real browser
 ```
 
 For accounts, copy `.env.example` to `.env.local`, add your Supabase address and publishable key, and run the files in `supabase/migrations/` in order. [More about the database](supabase/README.md).
+
+## Tests
+
+Every push runs both sets on GitHub:
+
+- **Logic** (33 tests): marking, dates, plans, progress, AI limits, and that every question has a valid answer.
+- **Browser** (21 tests, `tests/browser/`): setup, the daily session, timed tests, interviews and applications. They create accounts on a local Supabase that exists only for that run, open the emailed links, and check that one person cannot see another's documents. Every page is also checked on a 360 px phone and for accessibility.
+
+The account tests are skipped on your computer unless you run `npx supabase start`, build with its address and key, and set `MAIL_URL=http://127.0.0.1:54324`.
 
 ## Known limits
 

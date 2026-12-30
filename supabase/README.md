@@ -9,6 +9,7 @@ Run the files in `migrations/` in order, in the Supabase SQL editor or with `sup
 | `003_seed_zambia_programmes.sql` | 14 employers |
 | `004_seed_assessment_banks.sql` | The list of tests |
 | `005_practice_and_applications.sql` | Practice results, application plans, readable CV text |
+| `006_allow_text_documents.sql` | Lets people save pasted text as a document |
 
 Without 005 the app still works, but practice results and application plans stay on the person's device, even when they are signed in.
 
