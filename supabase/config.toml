@@ -1,0 +1,31 @@
+# For local work and automatic tests only. The live project is set up in the Supabase dashboard.
+project_id = "ready-or-not"
+
+[api]
+port = 54321
+
+[db]
+port = 54322
+major_version = 17
+
+[studio]
+enabled = false
+
+[inbucket]
+enabled = true
+port = 54324
+
+[auth]
+site_url = "http://localhost:3111"
+additional_redirect_urls = ["http://localhost:3111/auth/callback**", "http://localhost:3000/auth/callback**"]
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+max_frequency = "1s"
+
+[auth.rate_limit]
+email_sent = 100
+
+[storage]
+enabled = true

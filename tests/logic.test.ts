@@ -4,6 +4,7 @@ import { SEED_DISCIPLINE_TRACKS, SEED_LEARNING_MODULES, SEED_PROGRAMMES } from "
 import { evaluateInterview, extractClaimsFromDocuments, generateInterviewTurn, getPersonasForMode, mayUseAi, redactPii } from "@/lib/ai/engine";
 import { mimeFromName } from "@/lib/extract-text";
 import { stageResults } from "@/lib/journey";
+import { chooseStart, START_ACTIONS, START_WITH } from "@/lib/onboarding";
 import { addDays, buildPlan, countdown, todayInLusaka } from "@/lib/plan";
 import { DECKS } from "@/lib/practice/cards";
 import { CODING_TASKS } from "@/lib/practice/coding";
@@ -13,6 +14,7 @@ import { calculateReadiness, latestPerBank } from "@/lib/readiness";
 import { safeNextPath } from "@/lib/safe-path";
 import { matchedPoints, scoreItem } from "@/lib/scoring";
 import { buildSession } from "@/lib/session";
+import { starterCheck } from "@/lib/starter-check";
 
 const item = (bank: string, id: string) => getAssessmentBankBySlug(bank)!.items.find((i) => i.id === id)!;
 
@@ -214,5 +216,37 @@ describe("small things", () => {
     expect(mimeFromName("My CV.PDF")).toBe("application/pdf");
     expect(mimeFromName("cv.exe")).toBeNull();
     expect(mimeFromName("cv.html")).toBeNull();
+  });
+});
+
+describe("setup", () => {
+  it("gives every field six questions, two for each area, with the right answers", () => {
+    for (const track of SEED_DISCIPLINE_TRACKS) {
+      const check = starterCheck(track.slug);
+      expect(check.map((q) => q.area).sort(), track.slug).toEqual(["field", "field", "numbers", "numbers", "reasoning", "reasoning"]);
+      for (const q of check) {
+        const source = ASSESSMENT_BANKS.flatMap((b) => b.items).find((i) => i.id === q.id)!;
+        expect(q.options[q.correctIndex]).toBe(source.options![source.correctIndex!]);
+      }
+    }
+  });
+  const base = { worry: "unsure" as const, hasJob: true, papersLeft: 3, scores: {} };
+  const all = { numbers: 2, reasoning: 2, field: 2 };
+  it("puts a stated worry first", () => {
+    expect(chooseStart({ ...base, worry: "documents" })).toBe("documents");
+    expect(chooseStart({ ...base, worry: "interviews", scores: { ...all, numbers: 0 } })).toBe("speaking");
+  });
+  it("does not send people to a checklist that is finished or missing", () => {
+    expect(chooseStart({ ...base, worry: "documents", papersLeft: 0 })).not.toBe("documents");
+    expect(chooseStart({ ...base, worry: "documents", hasJob: false })).not.toBe("documents");
+  });
+  it("uses the check to choose between the tests", () => {
+    expect(chooseStart({ ...base, worry: "tests", scores: { ...all, field: 0 } })).toBe("technical");
+    expect(chooseStart({ ...base, worry: "tests", scores: { ...all, reasoning: 1 } })).toBe("aptitude");
+    expect(chooseStart({ ...base, scores: all })).toBe("speaking");
+    expect(chooseStart({ ...base, worry: "tests" })).toBe("aptitude");
+  });
+  it("has somewhere to go for every suggestion", () => {
+    for (const s of START_WITH) expect(START_ACTIONS[s].href("x")).toMatch(/^\/[a-z]/);
   });
 });

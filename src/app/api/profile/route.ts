@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { START_WITH } from "@/lib/onboarding";
 import { getCurrentCandidateProfile } from "@/lib/data/repository";
 import {
   isSupabaseConfigured,
@@ -16,6 +17,8 @@ const ProfileUpdateSchema = z.object({
   graduationYear: z.number().int().min(2000).max(2035).optional(),
   primaryDisciplineSlug: z.string().min(2).max(80).optional(),
   backgroundSummary: z.string().max(1000).optional(),
+  onboarded: z.literal(true).optional(),
+  startWith: z.enum(START_WITH).nullable().optional(),
 });
 
 export async function GET() {
@@ -86,6 +89,16 @@ export async function PATCH(req: NextRequest) {
         if (error) {
           return NextResponse.json({ error: error.message }, { status: 500 });
         }
+        // Setup choices live with the sign-in record, so they follow the person to any device.
+        if (input.onboarded || input.startWith !== undefined) {
+          const { error: metaError } = await supabase.auth.updateUser({
+            data: {
+              ...(input.onboarded ? { onboarded: true } : {}),
+              ...(input.startWith !== undefined ? { start_with: input.startWith } : {}),
+            },
+          });
+          if (metaError) return NextResponse.json({ error: metaError.message }, { status: 500 });
+        }
         const profile = await getCurrentCandidateProfile();
         return NextResponse.json({ profile });
       }
@@ -121,6 +134,8 @@ export async function PATCH(req: NextRequest) {
     backgroundSummary:
       input.backgroundSummary ?? (existing.backgroundSummary as string) ?? "",
     authMode: "preview" as const,
+    onboarded: input.onboarded ?? existing.onboarded === true,
+    startWith: input.startWith !== undefined ? input.startWith : ((existing.startWith as string | null) ?? null),
   };
 
   const res = NextResponse.json({ profile: nextProfile });

@@ -6,6 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { ClaimGuestData, SessionButton } from "@/components/today-client";
 import { getCurrentCandidateProfile, getProgrammes } from "@/lib/data/repository";
 import { getApplicationPlans, getCandidateDocumentsSummary, getReadiness, hasGuestData } from "@/lib/data/store";
+import { START_ACTIONS } from "@/lib/onboarding";
 import { requirementDone } from "@/lib/journey";
 import { countdown, daysBetween, formatDate, todayInLusaka } from "@/lib/plan";
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Today" };
 
 export default async function TodayPage() {
   const profile = await getCurrentCandidateProfile();
-  if (!profile) redirect("/start");
+  if (!profile?.onboarded) redirect("/start");
   const [programmes, plans, docs, readiness, guest] = await Promise.all([
     getProgrammes(), getApplicationPlans(), getCandidateDocumentsSummary(), getReadiness(), hasGuestData(),
   ]);
@@ -41,6 +42,7 @@ export default async function TodayPage() {
     { label: "Practice", done: practiced && readiness.coveragePct >= 55, href: "/train" },
     { label: "Mock interview", done: interviewed, href: "/train/interviews" },
   ];
+  const start = START_ACTIONS[profile.startWith ?? "speaking"];
   const current = steps.findIndex((s) => !s.done);
   const firstName = profile.fullName && profile.fullName !== "Graduate" ? `, ${profile.fullName.split(" ")[0]}` : "";
 
@@ -93,6 +95,16 @@ export default async function TodayPage() {
           )}
         </section>
       </div>
+
+      {!practiced && profile.startWith && (
+        <section className="mt-9 flex flex-wrap items-center justify-between gap-4 border-y border-line py-5">
+          <div>
+            <h2 className="text-[20px] font-bold">After that: {start.title.charAt(0).toLowerCase() + start.title.slice(1)}</h2>
+            <p className="text-[16px] text-muted">{start.why}</p>
+          </div>
+          <Link href={start.href(target?.programme.slug)} className="btn btn-quiet">{start.cta}</Link>
+        </section>
+      )}
 
       {readiness.next.length > 0 && practiced && (
         <section className="mt-9">

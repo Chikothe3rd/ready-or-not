@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import type { CandidateProfile } from "@/lib/types";
 import { BrandLogo } from "./brand-logo";
 
 function AuthPage({ title, intro, children }: { title: string; intro?: string; children: React.ReactNode }) {
@@ -76,7 +77,7 @@ export function LoginForm({ confirmed }: { confirmed: boolean }) {
   );
 }
 
-export function SignupForm({ tracks, initialField }: { tracks: Array<{ slug: string; name: string }>; initialField?: string }) {
+export function SignupForm({ tracks, guest }: { tracks: Array<{ slug: string; name: string }>; guest: CandidateProfile | null }) {
   const router = useRouter();
   const [sentTo, setSentTo] = useState("");
   const form = useAuthForm(async (data) => {
@@ -88,7 +89,13 @@ export function SignupForm({ tracks, initialField }: { tracks: Array<{ slug: str
       password: String(data.get("password")),
       options: {
         emailRedirectTo: `${window.location.origin}/auth/callback`,
-        data: { full_name: String(data.get("name")), primary_discipline_slug: String(data.get("field")) },
+        data: {
+          full_name: String(data.get("name")),
+          primary_discipline_slug: String(data.get("field")),
+          // Someone who set up as a guest should not be asked again.
+          onboarded: guest?.onboarded ?? false,
+          start_with: guest?.startWith ?? null,
+        },
       },
     });
     if (error) return error.message;
@@ -107,11 +114,11 @@ export function SignupForm({ tracks, initialField }: { tracks: Array<{ slug: str
   return (
     <AuthPage title="Save your progress" intro="Free. Anything you’ve already done on this device moves to your account.">
       <form onSubmit={form.onSubmit} className="space-y-4">
-        <Field id="name" label="Full name" required maxLength={100} autoComplete="name" />
+        <Field id="name" label="Full name" defaultValue={guest && guest.fullName !== "Graduate" ? guest.fullName : ""} required maxLength={100} autoComplete="name" />
         <Field id="email" label="Email" type="email" required autoComplete="email" />
         <Field id="password" label="Password (at least 8 characters)" type="password" required minLength={8} autoComplete="new-password" />
         <div><label className="label" htmlFor="field">What did you study?</label>
-          <select id="field" name="field" className="field" defaultValue={initialField ?? tracks[0]?.slug}>{tracks.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}</select></div>
+          <select id="field" name="field" className="field" defaultValue={guest?.primaryDisciplineSlug ?? tracks[0]?.slug}>{tracks.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}</select></div>
         {form.error}
         <button type="submit" className="btn btn-main w-full" disabled={form.busy}>{form.busy ? "Creating…" : "Create my account"}</button>
       </form>

@@ -183,6 +183,10 @@ export interface CandidateProfile {
   primaryDisciplineSlug: string;
   backgroundSummary: string;
   authMode: "supabase" | "preview";
+  /** True once the setup steps were finished or skipped. */
+  onboarded: boolean;
+  /** What setup suggested doing first. */
+  startWith: "documents" | "aptitude" | "technical" | "speaking" | null;
 }
 
 export interface LessonProgressMap {

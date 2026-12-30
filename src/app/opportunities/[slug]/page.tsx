@@ -67,10 +67,10 @@ export default async function ProgrammePage({ params }: Props) {
             <section>
               <h2 className="text-[20px] font-bold">How many people get through?</h2>
               <p className="mt-1 text-[15px] text-muted">The employer’s figures for its {programme.funnelMetrics.year} group.</p>
-              <dl className="mt-4 space-y-3">
+              <ul className="mt-4 space-y-3">
                 {funnel.map((f) => (
-                  <div key={f.label}>
-                    <div className="flex justify-between text-[15px]"><dt>{f.label}</dt><dd className="font-bold tabular-nums">{f.suffix === "+" ? `over ${f.count}` : f.count}</dd></div>
+                  <li key={f.label}>
+                    <div className="flex justify-between text-[15px]"><span>{f.label}</span><strong className="tabular-nums">{f.suffix === "+" ? `over ${f.count}` : f.count}</strong></div>
                     <div className="mt-1 h-2.5 rounded-full bg-soft"><div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(1.5, (f.count / most) * 100)}%` }} /></div>
                   </div>
                 ))}

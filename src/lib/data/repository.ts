@@ -12,6 +12,7 @@ import type {
   LessonProgressMap,
   Programme,
 } from "@/lib/types";
+import { START_WITH } from "@/lib/onboarding";
 import {
   SEED_DISCIPLINE_TRACKS,
   SEED_LEARNING_MODULES,
@@ -175,6 +176,8 @@ export async function getCurrentCandidateProfile(): Promise<CandidateProfile | n
               primaryDisciplineSlug: trackSlug,
               backgroundSummary: (profile.background_summary as string) || "",
               authMode: "supabase",
+              onboarded: user.user_metadata?.onboarded === true,
+              startWith: START_WITH.find((s) => s === user.user_metadata?.start_with) ?? null,
             };
           }
         }
@@ -202,6 +205,8 @@ export async function getCurrentCandidateProfile(): Promise<CandidateProfile | n
       primaryDisciplineSlug: parsed.primaryDisciplineSlug || "software-engineering",
       backgroundSummary: parsed.backgroundSummary || "",
       authMode: "preview",
+      onboarded: parsed.onboarded === true,
+      startWith: START_WITH.find((s) => s === parsed.startWith) ?? null,
     };
   } catch {
     return null;

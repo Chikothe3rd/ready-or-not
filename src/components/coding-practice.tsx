@@ -100,7 +100,7 @@ export function CodingPractice({ tasks, results: initial }: { tasks: CodingTask[
       <section className="panel min-w-0 p-5 sm:p-7">
         <h2 className="text-[22px] font-bold">{task.name}</h2>
         <p className="mt-2 text-[16px] leading-relaxed">{task.ask}</p>
-        <pre className="note mt-4 overflow-x-auto text-[13px] leading-6">{task.tests.slice(0, 2).map(([c, w]) => `${c}  →  ${w}`).join("\n")}</pre>
+        <pre className="note mt-4 whitespace-pre-wrap break-words text-[13px] leading-6">{task.tests.slice(0, 2).map(([c, w]) => `${c}  →  ${w}`).join("\n")}</pre>
         <label className="label mt-5" htmlFor="code">Your Python</label>
         <textarea
           id="code"
@@ -134,8 +134,8 @@ export function CodingPractice({ tasks, results: initial }: { tasks: CodingTask[
 
         <div aria-live="polite" className="mt-4 space-y-3">
           {help !== "none" && <p className="note">{task.hint}</p>}
-          {help === "answer" && <pre className="note overflow-x-auto text-[13px] leading-6">{task.answer}</pre>}
-          {outcome?.error && <pre className="note note-bad overflow-x-auto whitespace-pre-wrap text-[13px]">{outcome.error}</pre>}
+          {help === "answer" && <pre className="note overflow-x-auto text-[13px] leading-6" tabIndex={0} aria-label="An answer">{task.answer}</pre>}
+          {outcome?.error && <pre className="note note-bad whitespace-pre-wrap break-words text-[13px]">{outcome.error}</pre>}
           {outcome?.results?.map(([call, want, got, ok]) => (
             <div key={call} className={`note flex gap-2.5 text-[13px] ${ok ? "note-good" : "note-bad"}`}>
               {ok ? <Check className="mt-0.5 h-4 w-4 shrink-0" aria-label="Passed" /> : <X className="mt-0.5 h-4 w-4 shrink-0" aria-label="Failed" />}
