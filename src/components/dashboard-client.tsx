@@ -141,15 +141,15 @@ export function DashboardClient({
         </Link>
 
         <Link
-          href="/train"
+          href="/train/interviews"
           className="card-minimal p-5 hover:border-[#0F172A]/35"
         >
           <MessageSquare className="h-5 w-5 text-[#0F172A]" />
           <p className="mt-3 text-[15px] font-semibold text-[#0F172A]">
             AI Virtual Interview
           </p>
-          <p className="mt-1 font-mono text-[12px] text-[#64748B]">
-            Phase 5 · CV-grounded
+          <p className="mt-1 font-mono text-[12px] text-[#15803D]">
+            Live · CV-grounded
           </p>
         </Link>
 
@@ -161,8 +161,8 @@ export function DashboardClient({
           <p className="mt-3 text-[15px] font-semibold text-[#0F172A]">
             CV & App Studio
           </p>
-          <p className="mt-1 font-mono text-[12px] text-[#64748B]">
-            Phase 2 · AI-policy safe
+          <p className="mt-1 font-mono text-[12px] text-[#15803D]">
+            Live · AI-policy safe
           </p>
         </Link>
       </div>
@@ -213,25 +213,25 @@ export function DashboardClient({
         </div>
       </section>
 
-      {/* Active Build Roadmap Banner */}
+      {/* All 7 Phases Live Banner */}
       <section className="grid gap-4 md:grid-cols-2">
         <div className="card-minimal p-6">
           <div className="flex items-center gap-2 text-[13px] font-semibold text-[#0F172A]">
             <Target className="h-4 w-4 text-[#C26D2D]" />
-            Phase 1 Active · Ready Now
+            All Systems Active · Phases 0–7 Live
           </div>
           <ul className="mt-3 space-y-2 text-[13px] text-[#334155]">
             <li className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-[#15803D]" />
-              14 Zambian employer recruitment blueprints & filters
+              Live Supabase Postgres 17 (27 tables, zero security alerts)
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-[#15803D]" />
-              7 discipline-tailored tracks + interactive Visual Learning Lab
+              14 Zambian employers, 7 disciplines &amp; Visual Concept Lab
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-[#15803D]" />
-              27-table Supabase Postgres 17 schema & RLS migrations ready
+              Aptitude, Psychometric, Technical Centre &amp; CV-Grounded AI Interviews
             </li>
           </ul>
         </div>
@@ -239,22 +239,29 @@ export function DashboardClient({
           <div>
             <div className="flex items-center gap-2 text-[13px] font-semibold text-[#0F172A]">
               <Gauge className="h-4 w-4 text-[#0F172A]" />
-              Next Up: Phases 2–7
+              Ready to Launch a Full Simulation?
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-[#64748B]">
-              Application Studio & CV/Cover Letter Vault (Phase 2), Aptitude &
-              Psychometric Engines (Phase 3), Technical Assessment Centre (Phase 4),
-              CV-Grounded AI Virtual Interviews (Phase 5), Career Readiness Index (Phase
-              6), and Owner Admin Portal (Phase 7).
+              Run an end-to-end Access Bank ELTP, IDC Junior Analyst, or KoBold Metals
+              Defence journey — or jump straight into your Career Readiness Index.
             </p>
           </div>
-          <Link
-            href="/learn"
-            className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-[#C26D2D]"
-          >
-            Continue visual learning now
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link
+              href="/simulations"
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-[#C26D2D]"
+            >
+              Open Simulation Orchestrator
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+            <Link
+              href="/readiness"
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-[#0F172A]"
+            >
+              View CRI Score
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
       </section>
     </div>

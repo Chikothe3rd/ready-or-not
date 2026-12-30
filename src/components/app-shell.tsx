@@ -20,10 +20,11 @@ import type { CandidateProfile } from "@/lib/types";
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/opportunities", label: "Opportunities", icon: Briefcase },
+  { href: "/simulations", label: "Simulations", icon: Target },
   { href: "/learn", label: "Visual Learn", icon: BookOpen },
-  { href: "/train", label: "Train Hub", icon: Target },
+  { href: "/train", label: "Train Hub", icon: Gauge },
   { href: "/studio", label: "App Studio", icon: FileText },
-  { href: "/readiness", label: "Readiness", icon: Gauge },
+  { href: "/readiness", label: "Readiness", icon: ShieldCheck },
 ];
 
 export function AppShell({
