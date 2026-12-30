@@ -5,48 +5,54 @@ import {
   Brain,
   Code2,
   FilePenLine,
+  Layers,
   MessageSquare,
   Scale,
-  Users,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { getCurrentCandidateProfile } from "@/lib/data/repository";
 
 const MODULES = [
   {
-    phase: "Phase 3",
+    href: "/train/aptitude",
+    tag: "Live · Timed",
     title: "Aptitude Academy",
-    desc: "Timed numerical, verbal, logical, and abstract drills calibrated to IDC's top-27% shortlist proxy.",
+    desc: "Numerical, verbal, and logical drills calibrated to IDC's top-27% shortlist proxy with pace diagnostics.",
     icon: Brain,
   },
   {
-    phase: "Phase 3",
-    title: "Psychometric Lab (SJTs)",
-    desc: "Situational judgement tests across banking compliance, fiduciary governance, and engineering safety.",
+    href: "/train/psychometric",
+    tag: "Live · SJT",
+    title: "Psychometric Lab",
+    desc: "Best/Worst situational judgement scenarios across banking compliance, investment ethics, and engineering safety.",
     icon: Scale,
   },
   {
-    phase: "Phase 4",
+    href: "/train/technical",
+    tag: "Live · 7 Tracks",
     title: "Technical Assessment Centre",
-    desc: "Discipline-specific MCQ, mini data-cases, and rubric-graded responses across all 7 tracks.",
+    desc: "Discipline-specific MCQ, data-cases, and rubric-graded short responses across all 7 graduate fields.",
     icon: Code2,
   },
   {
-    phase: "Phase 5",
-    title: "AI Screening & Technical Interviews",
-    desc: "Attach your CV and cover letter so the AI interviewer probes your actual projects and decisions.",
+    href: "/train/interviews",
+    tag: "Live · AI + CV",
+    title: "AI Virtual Interview Centre",
+    desc: "Attach your CV & cover letter for Screening, Technical, Multi-Persona Panel, Final, and KoBold Statement Defence.",
     icon: MessageSquare,
   },
   {
-    phase: "Phase 5",
-    title: "Multi-Persona Recruitment Panel",
-    desc: "Practice facing HR, Operations, and Technical leads in a single adaptive panel session.",
-    icon: Users,
+    href: "/simulations",
+    tag: "Live · 14 Employers",
+    title: "Simulation Orchestrator",
+    desc: "Launch full end-to-end company simulations or tailored discipline journeys and track every stage.",
+    icon: Layers,
   },
   {
-    phase: "Phase 2",
-    title: "Timed Essay & Statement Practice",
-    desc: "Draft Access Bank essays or KoBold statements under enforced word counts and employer AI rules.",
+    href: "/studio",
+    tag: "Live · AI-Policy Safe",
+    title: "CV Vault & Essay Studio",
+    desc: "Upload supporting docs, draft essays/statements, and enforce employer AI prohibitions automatically.",
     icon: FilePenLine,
   },
 ];
@@ -65,8 +71,7 @@ export default async function TrainHubPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-[14px] text-[#475569]">
           Jump straight into aptitude testing, psychometric SJTs, the Technical
-          Assessment Centre, or CV-grounded AI interviews — queued for Phases 2–5 on top
-          of this Phase 1 foundation.
+          Assessment Centre, or CV-grounded AI Virtual Interviews — no lock-ins.
         </p>
       </div>
 
@@ -74,45 +79,34 @@ export default async function TrainHubPage() {
         {MODULES.map((mod) => {
           const Icon = mod.icon;
           return (
-            <div key={mod.title} className="card-minimal flex flex-col justify-between p-6">
+            <Link
+              key={mod.title}
+              href={mod.href}
+              className="card-minimal group flex flex-col justify-between p-6 hover:border-[#0F172A]/35"
+            >
               <div>
                 <div className="flex items-center justify-between">
                   <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E7E5E4] bg-[#FAF9F6] text-[#0F172A]">
                     <Icon className="h-5 w-5" />
                   </div>
-                  <span className="rounded-full bg-[#FAF9F6] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#64748B] border border-[#E7E5E4]">
-                    {mod.phase}
+                  <span className="rounded-full bg-[#F0FDF4] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#15803D]">
+                    {mod.tag}
                   </span>
                 </div>
-                <h2 className="mt-4 text-[16px] font-semibold text-[#0F172A]">
+                <h2 className="mt-4 text-[16px] font-semibold text-[#0F172A] group-hover:text-[#C26D2D]">
                   {mod.title}
                 </h2>
                 <p className="mt-2 text-[13px] leading-relaxed text-[#64748B]">
                   {mod.desc}
                 </p>
               </div>
-              <p className="mt-5 font-mono text-[11px] text-[#94A3B8]">
-                Database schema ready · UI ships next
-              </p>
-            </div>
+              <span className="mt-5 inline-flex items-center gap-1 text-[13px] font-medium text-[#0F172A] group-hover:text-[#C26D2D]">
+                Launch
+                <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </Link>
           );
         })}
-      </div>
-
-      <div className="mt-8 flex flex-wrap gap-3">
-        <Link
-          href="/learn"
-          className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-[13px] font-medium"
-        >
-          Open Visual Concept Lab (Live)
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-        <Link
-          href="/opportunities"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E5E4] bg-white px-4 py-2.5 text-[13px] font-medium text-[#0F172A]"
-        >
-          Browse 14 Employer Blueprints (Live)
-        </Link>
       </div>
     </AppShell>
   );
