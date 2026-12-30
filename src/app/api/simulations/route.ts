@@ -2,125 +2,82 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDisciplineTracks, getProgrammeBySlug } from "@/lib/data/repository";
 import {
+  fitCookie,
   getAuthenticatedSupabaseUser,
+  getSimulations,
+  GUEST_COOKIE_OPTIONS,
   PREVIEW_SIMULATIONS_COOKIE,
   readPreviewCookie,
-  stageHrefForType,
-  type StoredSimulationRun,
+  type SimulationRef,
 } from "@/lib/data/store";
 
-const CreateSimSchema = z.object({
+const Schema = z.object({
   kind: z.enum(["company_programme", "discipline_journey"]),
-  programmeSlug: z.string().optional(),
-  disciplineSlug: z.string().optional(),
+  slug: z.string().min(2).max(80),
 });
 
 export async function GET() {
-  const sims = await readPreviewCookie<StoredSimulationRun[]>(
-    PREVIEW_SIMULATIONS_COOKIE,
-    []
-  );
-  return NextResponse.json({ simulations: sims });
+  return NextResponse.json({ simulations: await getSimulations() });
 }
 
 export async function POST(req: NextRequest) {
-  const raw = await req.json().catch(() => null);
-  const parsed = CreateSimSchema.safeParse(raw);
+  const parsed = Schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid simulation request" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid practice run" }, { status: 400 });
   }
+  const { kind, slug } = parsed.data;
+  const found =
+    kind === "company_programme"
+      ? await getProgrammeBySlug(slug)
+      : (await getDisciplineTracks()).find((t) => t.slug === slug);
+  if (!found) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const { kind, programmeSlug, disciplineSlug } = parsed.data;
-  let simRun: StoredSimulationRun | null = null;
+  const ref: SimulationRef = { id: `run-${Date.now()}`, kind, slug, startedAt: new Date().toISOString() };
 
-  if (kind === "company_programme" && programmeSlug) {
-    const programme = await getProgrammeBySlug(programmeSlug);
-    if (!programme) {
-      return NextResponse.json({ error: "Programme not found" }, { status: 404 });
-    }
-    simRun = {
-      id: `sim-${Date.now()}`,
-      templateSlug: `${programme.slug}-sim`,
-      title: `${programme.organisation.name} — ${programme.title}`,
-      kind: "company_programme",
-      programmeSlug: programme.slug,
-      status: "in_progress",
-      startedAt: new Date().toISOString(),
-      stages: programme.stages.map((s) => ({
-        order: s.order,
-        stageType: s.stageType,
-        title: s.title,
-        status: "ready",
-        href: stageHrefForType(s.stageType, {
-          programmeSlug: programme.slug,
-          disciplineSlug: programme.eligibleDisciplineSlugs[0],
-        }),
-      })),
-    };
-
-    const auth = await getAuthenticatedSupabaseUser();
-    if (auth) {
-      const { data: tpl } = await auth.supabase
-        .from("simulation_templates")
-        .select("id, programme_id")
-        .eq("slug", `${programme.slug}-sim`)
-        .single();
-      if (tpl) {
-        const { data: run } = await auth.supabase
+  const auth = await getAuthenticatedSupabaseUser();
+  if (auth) {
+    const { data: template } = await auth.supabase
+      .from("simulation_templates")
+      .select("id, programme_id, discipline_track_id")
+      .eq("slug", kind === "company_programme" ? `${slug}-sim` : `${slug}-journey`)
+      .single();
+    const { data: run, error } = template
+      ? await auth.supabase
           .from("simulation_runs")
           .insert({
             user_id: auth.user.id,
-            template_id: tpl.id,
-            programme_id: tpl.programme_id,
-            status: "in_progress",
+            template_id: template.id,
+            programme_id: template.programme_id,
+            discipline_track_id: template.discipline_track_id,
           })
-          .select("id")
-          .single();
-        if (run) simRun.id = run.id as string;
-      }
-    }
-  } else if (kind === "discipline_journey" && disciplineSlug) {
-    const tracks = await getDisciplineTracks();
-    const track = tracks.find((t) => t.slug === disciplineSlug);
-    if (!track) {
-      return NextResponse.json({ error: "Discipline track not found" }, { status: 404 });
-    }
-    simRun = {
-      id: `sim-${Date.now()}`,
-      templateSlug: `${track.slug}-journey`,
-      title: `${track.name} Career Readiness Journey`,
-      kind: "discipline_journey",
-      disciplineSlug: track.slug,
-      status: "in_progress",
-      startedAt: new Date().toISOString(),
-      stages: track.recommendedStages.map((stageType, idx) => ({
-        order: idx + 1,
-        stageType,
-        title: stageType
-          .replaceAll("_", " ")
-          .replace(/\b\w/g, (c) => c.toUpperCase()),
-        status: "ready",
-        href: stageHrefForType(stageType, { disciplineSlug: track.slug }),
-      })),
-    };
+          .select("id, started_at")
+          .single()
+      : { data: null, error: true };
+    if (error || !run) return NextResponse.json({ error: "Could not start. Try again." }, { status: 500 });
+    ref.id = run.id as string;
+    ref.startedAt = new Date(run.started_at as string).toISOString();
+    return NextResponse.json({ simulation: (await getSimulations([ref]))[0] });
   }
 
-  if (!simRun) {
-    return NextResponse.json({ error: "Missing target slug" }, { status: 400 });
+  const existing = await readPreviewCookie<SimulationRef[]>(PREVIEW_SIMULATIONS_COOKIE, []);
+  const res = NextResponse.json({ simulation: (await getSimulations([ref]))[0] });
+  res.cookies.set(PREVIEW_SIMULATIONS_COOKIE, fitCookie([ref, ...existing].slice(0, 10)), GUEST_COOKIE_OPTIONS);
+  return res;
+}
+
+export async function DELETE(req: NextRequest) {
+  const id = req.nextUrl.searchParams.get("id") ?? "";
+  const auth = await getAuthenticatedSupabaseUser();
+  if (auth) {
+    await auth.supabase
+      .from("simulation_runs")
+      .update({ status: "abandoned" })
+      .eq("id", id)
+      .eq("user_id", auth.user.id);
+    return NextResponse.json({ ok: true });
   }
-
-  const existing = await readPreviewCookie<StoredSimulationRun[]>(
-    PREVIEW_SIMULATIONS_COOKIE,
-    []
-  );
-  const next = [simRun, ...existing].slice(0, 10);
-
-  const res = NextResponse.json({ ok: true, simulation: simRun });
-  res.cookies.set(PREVIEW_SIMULATIONS_COOKIE, JSON.stringify(next), {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  const existing = await readPreviewCookie<SimulationRef[]>(PREVIEW_SIMULATIONS_COOKIE, []);
+  const res = NextResponse.json({ ok: true });
+  res.cookies.set(PREVIEW_SIMULATIONS_COOKIE, JSON.stringify(existing.filter((r) => r.id !== id)), GUEST_COOKIE_OPTIONS);
   return res;
 }

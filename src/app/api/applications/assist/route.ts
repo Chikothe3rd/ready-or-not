@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { generateWritingFeedback } from "@/lib/ai/engine";
+import { generateWritingFeedback, mayUseAi } from "@/lib/ai/engine";
 import { getDisciplineTracks, getProgrammeBySlug } from "@/lib/data/repository";
 import { getAuthenticatedSupabaseUser } from "@/lib/data/store";
 import { recordAppMetric } from "@/lib/metrics";
@@ -9,14 +9,14 @@ const AssistSchema = z.object({
   programmeSlug: z.string().min(2),
   disciplineSlug: z.string().optional(),
   mode: z.enum(["feedback", "draft"]).default("feedback"),
-  content: z.string().default(""),
+  content: z.string().trim().min(1).max(12000),
 });
 
 export async function POST(req: NextRequest) {
   const raw = await req.json().catch(() => null);
   const parsed = AssistSchema.safeParse(raw);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    return NextResponse.json({ error: "Write something first, up to 12,000 characters." }, { status: 400 });
   }
 
   const { programmeSlug, disciplineSlug, mode, content } = parsed.data;
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
       {
         error: "AI_ASSISTANCE_PROHIBITED_BY_EMPLOYER_POLICY",
         policy: "strictly_prohibited",
-        message: `${programme.organisation.name} explicitly prohibits generative AI from formulating, drafting, or refining application statements. Author your statement independently and use Oral Statement Defence to practise.`,
+        message: `${programme.organisation.name} does not allow generative AI to plan, write or improve your statement. Write it yourself.`,
       },
       { status: 403 }
     );
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
         error: "AI_DRAFTING_DISABLED",
         policy: "feedback_only",
         message:
-          "This programme allows structural coaching feedback only — AI drafting and rewriting are disabled.",
+          "You can get comments on your draft here, but the app won’t write it for you.",
       },
       { status: 403 }
     );
@@ -72,7 +72,9 @@ export async function POST(req: NextRequest) {
   const track =
     tracks.find((t) => t.slug === disciplineSlug) || tracks[0];
 
+  const auth = await getAuthenticatedSupabaseUser();
   const result = await generateWritingFeedback({
+    allowAi: mayUseAi({ userId: auth?.user.id }),
     policy: programme.aiWritingPolicy,
     mode,
     content,

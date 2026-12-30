@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extractText, MAX_FILE_BYTES, MAX_TEXT, mimeFromName } from "@/lib/extract-text";
 import {
+  fitCookie,
   getAuthenticatedSupabaseUser,
+  GUEST_COOKIE_OPTIONS,
   getCandidateDocumentsSummary,
   PREVIEW_DOCS_COOKIE,
   readPreviewCookie,
@@ -23,60 +26,42 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const contentType = req.headers.get("content-type") || "";
   const auth = await getAuthenticatedSupabaseUser();
-
-  let documentType = "cv";
-  let title = "Untitled Document";
-  let textSummary = "";
-  let byteSize = 0;
-  let mimeType = "text/plain";
-  let fileBuffer: Buffer | null = null;
-  let fileName = "document.txt";
-
-  if (contentType.includes("multipart/form-data")) {
-    const formData = await req.formData();
-    documentType = String(formData.get("documentType") || "cv");
-    title = String(formData.get("title") || "").trim();
-    textSummary = String(formData.get("textSummary") || "").trim();
-    const file = formData.get("file");
-
-    if (file instanceof File && file.size > 0) {
-      if (file.size > 10 * 1024 * 1024) {
-        return NextResponse.json(
-          { error: "File exceeds 10 MB limit" },
-          { status: 400 }
-        );
-      }
-      byteSize = file.size;
-      mimeType = file.type || "application/octet-stream";
-      fileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      if (!title) title = file.name;
-      fileBuffer = Buffer.from(await file.arrayBuffer());
-      if (mimeType === "text/plain" && !textSummary) {
-        textSummary = fileBuffer.toString("utf-8").slice(0, 6000);
-      }
-    } else if (textSummary) {
-      byteSize = Buffer.byteLength(textSummary, "utf-8");
-      mimeType = "text/plain";
-      if (!title) title = `${documentType.replaceAll("_", " ").toUpperCase()} Draft`;
-    } else {
-      return NextResponse.json(
-        { error: "Attach a file or provide document text." },
-        { status: 400 }
-      );
-    }
-  } else {
-    const body = await req.json().catch(() => null);
-    if (!body) {
-      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
-    }
-    documentType = String(body.documentType || "cv");
-    title = String(body.title || "").trim() || `${documentType.toUpperCase()} Summary`;
-    textSummary = String(body.textSummary || "").trim();
-    byteSize = Math.max(1, Buffer.byteLength(textSummary || title, "utf-8"));
-    mimeType = "text/plain";
+  const form = await req.formData().catch(() => null);
+  if (!form) {
+    return NextResponse.json({ error: "The file could not be read. It must be under 4 MB." }, { status: 400 });
   }
+
+  const documentType = String(form.get("documentType") || "cv");
+  let title = String(form.get("title") || "").trim().slice(0, 120);
+  const pasted = String(form.get("textSummary") || "").trim().slice(0, MAX_TEXT);
+  const file = form.get("file");
+
+  let bytes: Uint8Array;
+  let mimeType = "text/plain";
+  let fileName = "document.txt";
+  let text = pasted;
+
+  if (file instanceof File && file.size > 0) {
+    const known = mimeFromName(file.name);
+    if (!known) {
+      return NextResponse.json({ error: "Use a PDF, Word (.docx), text, PNG or JPG file." }, { status: 400 });
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      return NextResponse.json({ error: "The file is over 4 MB. Make it smaller and try again." }, { status: 400 });
+    }
+    mimeType = known;
+    fileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80);
+    title ||= file.name.slice(0, 120);
+    bytes = new Uint8Array(await file.arrayBuffer());
+    text ||= await extractText(bytes, mimeType);
+  } else if (pasted) {
+    bytes = new TextEncoder().encode(pasted);
+    title ||= `${documentType.replaceAll("_", " ")} (pasted text)`.replace(/^\w/, (c) => c.toUpperCase());
+  } else {
+    return NextResponse.json({ error: "Choose a file or paste some text." }, { status: 400 });
+  }
+  const byteSize = bytes.byteLength;
 
   if (!ALLOWED_TYPES.has(documentType)) {
     return NextResponse.json({ error: "Invalid document type" }, { status: 400 });
@@ -86,11 +71,10 @@ export async function POST(req: NextRequest) {
 
   if (auth) {
     const storagePath = `${auth.user.id}/${documentType}/${Date.now()}-${fileName}`;
-    const uploadBytes = fileBuffer ?? Buffer.from(textSummary || title, "utf-8");
 
     const { error: storageErr } = await auth.supabase.storage
       .from("candidate-documents")
-      .upload(storagePath, uploadBytes, {
+      .upload(storagePath, bytes, {
         contentType: mimeType,
         upsert: true,
       });
@@ -99,21 +83,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: storageErr.message }, { status: 500 });
     }
 
-    const { data: inserted, error: dbErr } = await auth.supabase
-      .from("candidate_documents")
-      .insert({
-        user_id: auth.user.id,
-        document_type: documentType,
-        title,
-        storage_path: storagePath,
-        mime_type: mimeType,
-        byte_size: Math.min(byteSize, 10485760),
-      })
-      .select("id, document_type, title, mime_type, byte_size, storage_path, uploaded_at")
-      .single();
+    const row = {
+      user_id: auth.user.id,
+      document_type: documentType,
+      title,
+      storage_path: storagePath,
+      mime_type: mimeType,
+      byte_size: byteSize,
+    };
+    const insert = (values: object) =>
+      auth.supabase
+        .from("candidate_documents")
+        .insert(values)
+        .select("id, document_type, title, mime_type, byte_size, storage_path, uploaded_at")
+        .single();
+    let { data: inserted, error: dbErr } = await insert({ ...row, text_content: text || null });
+    if (dbErr) ({ data: inserted, error: dbErr } = await insert(row)); // before migration 005
 
-    if (dbErr) {
-      return NextResponse.json({ error: dbErr.message }, { status: 500 });
+    if (dbErr || !inserted) {
+      await auth.supabase.storage.from("candidate-documents").remove([storagePath]);
+      return NextResponse.json({ error: "Could not save the document. Try again." }, { status: 500 });
     }
 
     const doc: StoredDocSummary = {
@@ -123,33 +112,19 @@ export async function POST(req: NextRequest) {
       mimeType: inserted.mime_type as string,
       byteSize: inserted.byte_size as number,
       storagePath: inserted.storage_path as string,
-      textSummary: textSummary.slice(0, 4000),
+      textSummary: text || undefined,
       uploadedAt: inserted.uploaded_at as string,
     };
 
     return NextResponse.json({ ok: true, mode: "supabase", document: doc });
   }
 
-  // Preview mode fallback
+  // Guests: only the title is remembered here. The page keeps the text on their own device,
+  // and the file itself is not stored anywhere.
   const existing = await readPreviewCookie<StoredDocSummary[]>(PREVIEW_DOCS_COOKIE, []);
-  const newDoc: StoredDocSummary = {
-    id: `doc-${Date.now()}`,
-    documentType,
-    title,
-    mimeType,
-    byteSize,
-    textSummary: textSummary.slice(0, 2000),
-    uploadedAt: now,
-  };
-
-  const next = [newDoc, ...existing].slice(0, 12);
-  const res = NextResponse.json({ ok: true, mode: "preview", document: newDoc, documents: next });
-  res.cookies.set(PREVIEW_DOCS_COOKIE, JSON.stringify(next), {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  const record: StoredDocSummary = { id: `doc-${Date.now()}`, documentType, title, mimeType, byteSize, uploadedAt: now };
+  const res = NextResponse.json({ ok: true, mode: "guest", document: { ...record, textSummary: text || undefined } });
+  res.cookies.set(PREVIEW_DOCS_COOKIE, fitCookie([record, ...existing]), GUEST_COOKIE_OPTIONS);
   return res;
 }
 
@@ -184,11 +159,6 @@ export async function DELETE(req: NextRequest) {
   const existing = await readPreviewCookie<StoredDocSummary[]>(PREVIEW_DOCS_COOKIE, []);
   const next = existing.filter((d) => d.id !== id);
   const res = NextResponse.json({ ok: true, documents: next });
-  res.cookies.set(PREVIEW_DOCS_COOKIE, JSON.stringify(next), {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  res.cookies.set(PREVIEW_DOCS_COOKIE, JSON.stringify(next), GUEST_COOKIE_OPTIONS);
   return res;
 }

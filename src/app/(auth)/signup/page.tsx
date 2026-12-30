@@ -1,9 +1,10 @@
-import React from "react";
+import type { Metadata } from "next";
 import { SignupForm } from "@/components/auth-forms";
-import { getDisciplineTracks } from "@/lib/data/repository";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getCurrentCandidateProfile, getDisciplineTracks } from "@/lib/data/repository";
+
+export const metadata: Metadata = { title: "Create an account" };
 
 export default async function SignupPage() {
-  const tracks = await getDisciplineTracks();
-  return <SignupForm supabaseEnabled={isSupabaseConfigured()} tracks={tracks} />;
+  const [tracks, profile] = await Promise.all([getDisciplineTracks(), getCurrentCandidateProfile()]);
+  return <SignupForm tracks={tracks.map((t) => ({ slug: t.slug, name: t.name }))} initialField={profile?.primaryDisciplineSlug} />;
 }

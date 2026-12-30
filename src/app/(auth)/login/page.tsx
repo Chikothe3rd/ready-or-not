@@ -1,7 +1,8 @@
-import React from "react";
+import type { Metadata } from "next";
 import { LoginForm } from "@/components/auth-forms";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 
-export default function LoginPage() {
-  return <LoginForm supabaseEnabled={isSupabaseConfigured()} />;
+export const metadata: Metadata = { title: "Sign in" };
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ confirmed?: string }> }) {
+  return <LoginForm confirmed={Boolean((await searchParams).confirmed)} />;
 }

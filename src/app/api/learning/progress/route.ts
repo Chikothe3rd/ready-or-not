@@ -40,13 +40,23 @@ export async function POST(req: NextRequest) {
           .single();
 
         if (lesson) {
+          const { data: before } = await supabase
+            .from("learning_progress")
+            .select("status")
+            .eq("user_id", user.id)
+            .eq("lesson_id", lesson.id)
+            .maybeSingle();
+          // A wrong answer on a second visit does not undo a finished lesson.
+          if (before?.status === "completed" && !checkPassed) {
+            return NextResponse.json({ ok: true, mode: "supabase", lessonSlug, checkPassed });
+          }
           await supabase.from("learning_progress").upsert(
             {
               user_id: user.id,
               lesson_id: lesson.id,
-              status: "completed",
+              status: checkPassed ? "completed" : "started",
               check_passed: checkPassed,
-              completed_at: now,
+              completed_at: checkPassed ? now : null,
               updated_at: now,
             },
             { onConflict: "user_id,lesson_id" }
@@ -74,7 +84,7 @@ export async function POST(req: NextRequest) {
   }
 
   progress[lessonSlug] = {
-    completed: true,
+    completed: checkPassed || Boolean(progress[lessonSlug]?.completed),
     checkPassed,
     completedAt: now,
   };

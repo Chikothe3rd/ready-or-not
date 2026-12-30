@@ -1,22 +1,31 @@
-# Ready or Not — Supabase Setup
+# Database
 
-All **27 normalized tables**, RLS policies, private Storage bucket (`candidate-documents`), 7 discipline tracks, 15 visual learning lessons, and 14 Zambian graduate programmes are ready under `supabase/migrations/`.
+Run the files in `migrations/` in order, in the Supabase SQL editor or with `supabase db push`.
 
-## Connect a Dedicated Supabase Project (When a Free Plan Slot Opens)
+| File | What it adds |
+| --- | --- |
+| `001_core_schema_and_rls.sql` | Tables, access rules, private file storage |
+| `002_seed_disciplines_and_learning.sql` | Seven fields and 15 lessons |
+| `003_seed_zambia_programmes.sql` | 14 employers |
+| `004_seed_assessment_banks.sql` | The list of tests |
+| `005_practice_and_applications.sql` | Practice results, application plans, readable CV text |
 
-1. Create a new Supabase Free Plan project named **`ready-or-not`** in region **`eu-west-1`** (keep existing projects untouched).
-2. Run migrations in order via Supabase SQL Editor or Supabase CLI (`supabase db push`):
-   - `001_core_schema_and_rls.sql`
-   - `002_seed_disciplines_and_learning.sql`
-   - `003_seed_zambia_programmes.sql`
-3. Add these environment variables locally (`.env.local`) and in Vercel Project Settings (`Chikoma's projects / ready-or-not`):
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY` *(Server-only, Sensitive)*
-4. Promote your owner email to `admin`:
-   ```sql
-   update public.profiles set role = 'admin' where id = (
-     select id from auth.users where email = 'you@example.com' limit 1
-   );
-   ```
-5. Redeploy Vercel — the app automatically detects Supabase and switches seamlessly from Preview Fallback Mode to live Supabase Auth + Postgres 17!
+Without 005 the app still works, but practice results and application plans stay on the person's device, even when they are signed in.
+
+## Settings
+
+Set these in `.env.local` and in Vercel:
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+In Supabase, under Authentication, URL Configuration, set the Site URL to the address of the site and allow `https://your-site/auth/callback**`. Without this, the links in confirmation and password emails go to the wrong place.
+
+## Make yourself the admin
+
+Sign up in the app, then run this in the SQL editor (it needs 005):
+
+```sql
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'you@example.com');
+```

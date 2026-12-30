@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { scoreItem } from "@/lib/scoring";
 import { getAssessmentBankBySlug } from "@/lib/data/assessment-banks";
 import {
   getAuthenticatedSupabaseUser,
   PREVIEW_ATTEMPTS_COOKIE,
   readPreviewCookie,
+  fitCookie,
+  GUEST_COOKIE_OPTIONS,
+  type GuestAttempt,
   type StoredAttemptSummary,
 } from "@/lib/data/store";
 
@@ -40,42 +44,15 @@ export async function POST(req: NextRequest) {
   let maxScore = 0;
 
   const breakdown = bank.items.map((item) => {
+    const { score, isCorrect, points } = scoreItem(item, answers[item.id]);
     maxScore += item.maxScore;
-    const ans = answers[item.id] || {};
-    let score = 0;
-    let isCorrect = false;
-
-    if (item.itemType === "mcq") {
-      if (ans.selectedIndex === item.correctIndex) {
-        score = item.maxScore;
-        isCorrect = true;
-      }
-    } else if (item.itemType === "sjt_best_worst") {
-      if (ans.bestIndex === item.bestIndex) score += 1;
-      if (ans.worstIndex === item.worstIndex) score += 1;
-      isCorrect = score === item.maxScore;
-    } else {
-      const text = (ans.textResponse || "").toLowerCase();
-      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-      const keywords = item.rubricKeywords || [];
-      const hits = keywords.filter((kw) => text.includes(kw)).length;
-      if (words >= 15) {
-        score = Math.min(
-          item.maxScore,
-          Number(((hits / Math.max(1, Math.min(4, keywords.length))) * item.maxScore).toFixed(2))
-        );
-        score = Math.max(score, words >= 35 ? item.maxScore * 0.5 : item.maxScore * 0.25);
-        score = Math.min(item.maxScore, Number(score.toFixed(1)));
-      }
-      isCorrect = score >= item.maxScore * 0.7;
-    }
-
     rawScore += score;
-
     return {
       itemId: item.id,
       prompt: item.prompt,
       itemType: item.itemType,
+      options: item.options,
+      answer: answers[item.id] ?? {},
       score,
       maxScore: item.maxScore,
       isCorrect,
@@ -83,9 +60,10 @@ export async function POST(req: NextRequest) {
       correctIndex: item.correctIndex,
       bestIndex: item.bestIndex,
       worstIndex: item.worstIndex,
-      competencyTags: item.competencyTags,
+      points,
     };
   });
+  rawScore = Number(rawScore.toFixed(1));
 
   const accuracyPct =
     maxScore > 0 ? Math.round((rawScore / maxScore) * 100) : 0;
@@ -96,8 +74,9 @@ export async function POST(req: NextRequest) {
   const submittedAt = new Date().toISOString();
 
   const auth = await getAuthenticatedSupabaseUser();
+  let saved = !auth;
   if (auth && !attemptId.startsWith("att-")) {
-    await auth.supabase
+    const { data, error } = await auth.supabase
       .from("assessment_attempts")
       .update({
         status: "submitted",
@@ -108,7 +87,10 @@ export async function POST(req: NextRequest) {
         avg_seconds_per_item: avgSecondsPerItem,
       })
       .eq("id", attemptId)
-      .eq("user_id", auth.user.id);
+      .eq("user_id", auth.user.id)
+      .eq("status", "in_progress")
+      .select("id");
+    saved = !error && Boolean(data?.length);
   }
 
   const summary: StoredAttemptSummary = {
@@ -123,14 +105,9 @@ export async function POST(req: NextRequest) {
     submittedAt,
   };
 
-  const existing = await readPreviewCookie<StoredAttemptSummary[]>(
-    PREVIEW_ATTEMPTS_COOKIE,
-    []
-  );
-  const next = [summary, ...existing].slice(0, 20);
-
   const res = NextResponse.json({
     ok: true,
+    saved,
     attempt: summary,
     meetsBenchmark,
     benchmarkPct: bank.benchmarkPct,
@@ -139,12 +116,11 @@ export async function POST(req: NextRequest) {
     breakdown,
   });
 
-  res.cookies.set(PREVIEW_ATTEMPTS_COOKIE, JSON.stringify(next), {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  if (!auth) {
+    const existing = await readPreviewCookie<GuestAttempt[]>(PREVIEW_ATTEMPTS_COOKIE, []);
+    const entry: GuestAttempt = { b: bank.slug, p: accuracyPct, s: avgSecondsPerItem, t: submittedAt };
+    res.cookies.set(PREVIEW_ATTEMPTS_COOKIE, fitCookie([entry, ...existing]), GUEST_COOKIE_OPTIONS);
+  }
 
   return res;
 }

@@ -111,7 +111,7 @@ export async function PATCH(req: NextRequest) {
     role: "candidate" as const,
     countryCode: "ZM",
     universityName:
-      input.universityName ?? (existing.universityName as string) ?? "University of Zambia",
+      input.universityName ?? (existing.universityName as string) ?? "",
     degreeField: input.degreeField ?? (existing.degreeField as string) ?? "",
     graduationYear: input.graduationYear ?? (existing.graduationYear as number) ?? 2026,
     primaryDisciplineSlug:

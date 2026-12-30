@@ -1,469 +1,256 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  Play,
-  RotateCcw,
-  XCircle,
-} from "lucide-react";
+import { Check, X } from "lucide-react";
+import { wordCount, MIN_WORDS, type Answer } from "@/lib/scoring";
+import { shuffled } from "@/lib/shuffle";
 
-interface SanitizedItem {
+interface Item {
   id: string;
   itemType: "mcq" | "sjt_best_worst" | "short_response" | "essay_prompt";
   prompt: string;
   stimulus?: string;
   options?: string[];
-  competencyTags: string[];
-  maxScore: number;
 }
+interface Bank { slug: string; title: string; items: Item[] }
 
-interface SanitizedBank {
+export interface BankCard {
   slug: string;
   title: string;
-  category: string;
-  domain: string;
-  timeLimitSeconds: number;
-  targetPaceSecondsPerItem: number;
-  benchmarkPct: number;
-  benchmarkLabel: string;
-  description: string;
-  items: SanitizedItem[];
-}
-
-export interface BankSummaryCard {
-  slug: string;
-  title: string;
-  category: string;
-  domain: string;
   disciplineSlug?: string;
-  difficultyTier: string;
   timeLimitSeconds: number;
   itemCount: number;
   benchmarkPct: number;
-  benchmarkLabel: string;
   description: string;
 }
 
-interface ResultPayload {
-  attempt: {
-    accuracyPct: number;
-    avgSecondsPerItem: number;
-    rawScore: number;
-    maxScore: number;
-  };
+interface Result {
+  saved: boolean;
+  attempt: { accuracyPct: number; avgSecondsPerItem: number };
   meetsBenchmark: boolean;
   benchmarkPct: number;
-  benchmarkLabel: string;
-  targetPaceSeconds: number;
   breakdown: Array<{
-    itemId: string;
-    prompt: string;
-    score: number;
-    maxScore: number;
-    isCorrect: boolean;
-    explanation: string;
+    itemId: string; prompt: string; itemType: Item["itemType"]; options?: string[]; answer: Answer;
+    score: number; maxScore: number; isCorrect: boolean; explanation: string;
+    correctIndex?: number; bestIndex?: number; worstIndex?: number; points?: { hit: string[]; missed: string[] };
   }>;
 }
 
-export function AssessmentRunner({
-  banks,
-  initialBankSlug,
-}: {
-  banks: BankSummaryCard[];
-  initialBankSlug?: string;
-}) {
-  const [activeBank, setActiveBank] = useState<SanitizedBank | null>(null);
-  const [attemptId, setAttemptId] = useState<string | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
-  const [answers, setAnswers] = useState<
-    Record<
-      string,
-      {
-        selectedIndex?: number;
-        bestIndex?: number;
-        worstIndex?: number;
-        textResponse?: string;
-      }
-    >
-  >({});
-  const [loading, setLoading] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<ResultPayload | null>(null);
+const now = () => Date.now();
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+function answered(item: Item, a?: Answer) {
+  if (item.itemType === "mcq") return a?.selectedIndex !== undefined;
+  if (item.itemType === "sjt_best_worst") return a?.bestIndex !== undefined && a?.worstIndex !== undefined;
+  return wordCount(a?.textResponse ?? "") >= MIN_WORDS;
+}
+
+export function AssessmentRunner({ banks, highlight }: { banks: BankCard[]; highlight?: string }) {
+  const [bank, setBank] = useState<Bank | null>(null);
+  const [order, setOrder] = useState<Record<string, number[]>>({});
+  const [attemptId, setAttemptId] = useState("");
+  const [endsAt, setEndsAt] = useState(0);
+  const [left, setLeft] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [index, setIndex] = useState(0);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<Result | null>(null);
+  const started = useRef(0);
+  const sent = useRef(false);
+
+  async function start(slug: string) {
+    setBusy(slug);
+    setError("");
+    const res = await fetch("/api/assessments/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bankSlug: slug }) }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    setBusy("");
+    if (!res?.ok || !data) return setError("The test didn’t load. Check your connection and try again.");
+    const items: Item[] = data.bank.items;
+    // The best answer must not always sit in the same place.
+    setOrder(Object.fromEntries(items.map((i) => [i.id, shuffled((i.options ?? []).map((_, n) => n))])));
+    started.current = now();
+    sent.current = false;
+    // Count from this device's clock, which may differ from the server's.
+    const seconds = banks.find((b) => b.slug === slug)!.timeLimitSeconds;
+    setEndsAt(now() + seconds * 1000);
+    setLeft(seconds);
+    setAnswers({});
+    setIndex(0);
+    setResult(null);
+    setAttemptId(data.attemptId);
+    setBank(data.bank);
+    window.scrollTo(0, 0);
+  }
+
+  const submit = useCallback(async () => {
+    if (!bank || sent.current) return;
+    sent.current = true;
+    setBusy("submit");
+    setError("");
+    const res = await fetch("/api/assessments/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ attemptId, bankSlug: bank.slug, elapsedSeconds: Math.max(1, Math.round((Date.now() - started.current) / 1000)), answers }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    setBusy("");
+    if (res?.ok && data) {
+      setResult(data);
+      window.scrollTo(0, 0);
+    } else {
+      sent.current = false;
+      setError("Your answers are still here, but they weren’t sent. Check your connection and press Finish again.");
+    }
+  }, [answers, attemptId, bank]);
+
+  const running = Boolean(bank && !result);
+  const timeUp = running && left === 0;
 
   useEffect(() => {
-    if (!activeBank || result) return;
-    const timer = setInterval(() => {
-      setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
-      setElapsed((e) => e + 1);
-    }, 1000);
+    if (!running) return;
+    const timer = setInterval(() => setLeft(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))), 500);
     return () => clearInterval(timer);
-  }, [activeBank, result]);
+  }, [running, endsAt]);
 
-  async function startBank(slug: string) {
-    setLoading(true);
-    setResult(null);
-    setAnswers({});
-    setElapsed(0);
-    try {
-      const res = await fetch("/api/assessments/start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bankSlug: slug }),
-      });
-      const data = await res.json();
-      if (!res.ok) return;
-      setActiveBank(data.bank);
-      setAttemptId(data.attemptId);
-      setSecondsLeft(data.bank.timeLimitSeconds);
-    } finally {
-      setLoading(false);
-    }
-  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- sends once, when time runs out
+  useEffect(() => { if (timeUp) void submit(); }, [timeUp]);
 
-  async function handleSubmit() {
-    if (!activeBank || !attemptId) return;
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/assessments/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          attemptId,
-          bankSlug: activeBank.slug,
-          elapsedSeconds: Math.max(1, elapsed),
-          answers,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok) setResult(data);
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  useEffect(() => {
+    if (!running) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [running]);
 
-  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
-  const ss = String(secondsLeft % 60).padStart(2, "0");
-
-  if (!activeBank) {
+  if (!bank) {
+    const ordered = [...banks].sort((a, b) => Number(b.slug === highlight) - Number(a.slug === highlight));
     return (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {banks.map((b) => {
-          const isHighlighted = initialBankSlug === b.slug;
-          return (
-            <div
-              key={b.slug}
-              className={`card-minimal flex flex-col justify-between p-6 ${
-                isHighlighted ? "border-[#C26D2D]" : ""
-              }`}
-            >
+      <>
+        {error && <p className="note note-bad mb-4" role="alert">{error}</p>}
+        <ul className="divide-y divide-line border-y border-line">
+          {ordered.map((b) => (
+            <li key={b.slug} className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-[#FAF9F6] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase text-[#C26D2D] border border-[#E7E5E4]">
-                    {b.difficultyTier}
-                  </span>
-                  <span className="font-mono text-[11px] text-[#64748B]">
-                    {Math.round(b.timeLimitSeconds / 60)}m · {b.itemCount} items
-                  </span>
-                </div>
-                <h2 className="mt-4 text-[16px] font-semibold text-[#0F172A]">
-                  {b.title}
-                </h2>
-                <p className="mt-2 text-[13px] leading-relaxed text-[#64748B]">
-                  {b.description}
-                </p>
-                <p className="mt-3 font-mono text-[11px] text-[#15803D]">
-                  Target bar: ≥{b.benchmarkPct}% ({b.benchmarkLabel})
-                </p>
+                <h2 className="text-[18px] font-bold">{b.title}</h2>
+                <p className="text-[15px] text-muted">{b.description}</p>
+                <p className="mt-1 text-[14px]">{b.itemCount === 1 ? "1 essay" : `${b.itemCount} questions`}, {Math.round(b.timeLimitSeconds / 60)} minutes. Aim for {b.benchmarkPct}%.</p>
               </div>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => startBank(b.slug)}
-                className="btn-primary mt-5 inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13px] font-medium disabled:opacity-50"
-              >
-                {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    <Play className="h-3.5 w-3.5" />
-                    Start Timed Assessment
-                  </>
-                )}
-              </button>
-            </div>
-          );
-        })}
-      </div>
+              <button type="button" className={`btn shrink-0 ${b.slug === highlight ? "btn-main" : "btn-quiet"}`} disabled={busy !== ""} onClick={() => start(b.slug)}>{busy === b.slug ? "Loading…" : "Start"}<span className="sr-only"> {b.title}</span></button>
+            </li>
+          ))}
+        </ul>
+      </>
     );
   }
 
   if (result) {
+    const { attempt } = result;
     return (
-      <div className="space-y-6">
-        <div className="card-minimal p-6 sm:p-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#64748B]">
-                Graded Server-Side · {activeBank.title}
-              </p>
-              <h2 className="mt-1 text-3xl font-semibold text-[#0F172A]">
-                {result.attempt.accuracyPct}%{" "}
-                <span className="text-lg font-normal text-[#64748B]">
-                  ({result.attempt.rawScore}/{result.attempt.maxScore} pts)
-                </span>
-              </h2>
-              <p
-                className={`mt-1 text-[13px] font-medium ${
-                  result.meetsBenchmark ? "text-[#15803D]" : "text-[#B45309]"
-                }`}
-              >
-                {result.meetsBenchmark
-                  ? `Meets target benchmark (≥${result.benchmarkPct}% — ${result.benchmarkLabel})`
-                  : `Below target benchmark (${result.benchmarkPct}% — ${result.benchmarkLabel})`}
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#E7E5E4] bg-[#FAF9F6] px-4 py-3 font-mono text-[12px]">
-              <p className="text-[#64748B]">Pace</p>
-              <p className="mt-0.5 text-[16px] font-semibold text-[#0F172A]">
-                {result.attempt.avgSecondsPerItem}s / item
-              </p>
-              <p className="text-[10px] text-[#94A3B8]">
-                Target ≤ {result.targetPaceSeconds}s
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-6 flex flex-wrap gap-2.5">
-            <button
-              type="button"
-              onClick={() => startBank(activeBank.slug)}
-              className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-medium"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Retake Assessment
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveBank(null);
-                setResult(null);
-              }}
-              className="rounded-xl border border-[#E7E5E4] bg-white px-4 py-2 text-[13px] font-medium text-[#0F172A]"
-            >
-              Choose Another Track
-            </button>
-            <Link
-              href="/readiness"
-              className="btn-copper inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-medium"
-            >
-              View Updated Readiness Index
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+      <div className="max-w-3xl">
+        <h2 className="text-[17px] font-semibold text-muted">{bank.title}</h2>
+        <p className="mt-1 text-[56px] font-extrabold leading-none">{attempt.accuracyPct}%</p>
+        <p className={`mt-3 text-[17px] font-semibold ${result.meetsBenchmark ? "text-brand" : "text-warn"}`}>
+          {result.meetsBenchmark ? `You reached the ${result.benchmarkPct}% target.` : `The target is ${result.benchmarkPct}%. Read the answers below, then try again tomorrow.`}
+        </p>
+        <p className="text-[15px] text-muted">About {attempt.avgSecondsPerItem} seconds a question.</p>
+        {!result.saved && <p className="note note-warn mt-4">This result wasn’t saved to your account.</p>}
+        <div className="mt-5 flex flex-wrap gap-3">
+          <button type="button" className="btn btn-main" onClick={() => start(bank.slug)} disabled={busy !== ""}>Try again</button>
+          <button type="button" className="btn btn-quiet" onClick={() => { setBank(null); setResult(null); }}>Choose another test</button>
+          <Link href="/readiness" className="btn btn-quiet">See my progress</Link>
         </div>
-
-        <div className="space-y-3">
-          {result.breakdown.map((row, idx) => (
-            <div key={row.itemId} className="card-minimal p-5">
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-[14px] font-semibold text-[#0F172A]">
-                  <span className="mr-2 font-mono text-[12px] text-[#94A3B8]">
-                    Q{idx + 1}
-                  </span>
-                  {row.prompt}
-                </p>
-                {row.isCorrect ? (
-                  <CheckCircle2 className="h-5 w-5 shrink-0 text-[#15803D]" />
-                ) : (
-                  <XCircle className="h-5 w-5 shrink-0 text-[#B91C1C]" />
-                )}
+        <ol className="mt-9 space-y-7">
+          {result.breakdown.map((r, i) => (
+            <li key={r.itemId}>
+              <div className="flex gap-3">
+                <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-white ${r.isCorrect ? "bg-brand" : "bg-bad"}`}>{r.isCorrect ? <Check className="h-4 w-4" aria-label="Correct" /> : <X className="h-4 w-4" aria-label="Not correct" />}</span>
+                <h3 className="text-[17px] font-bold leading-snug">{i + 1}. {r.prompt}</h3>
               </div>
-              <p className="mt-2 font-mono text-[11px] text-[#64748B]">
-                Score: {row.score}/{row.maxScore}
-              </p>
-              <p className="mt-2 rounded-lg bg-[#FAF9F6] p-3 text-[13px] text-[#334155]">
-                {row.explanation}
-              </p>
-            </div>
+              <div className="mt-3 space-y-2 pl-10 text-[15px]">
+                {r.itemType === "mcq" && r.options && (<>
+                  {!r.isCorrect && <p><span className="text-muted">You chose:</span> {r.answer.selectedIndex === undefined ? "nothing" : r.options[r.answer.selectedIndex]}</p>}
+                  <p><span className="text-muted">Answer:</span> <strong>{r.options[r.correctIndex!]}</strong></p>
+                </>)}
+                {r.itemType === "sjt_best_worst" && r.options && (<>
+                  <p><strong className="text-brand">Best:</strong> {r.options[r.bestIndex!]}{r.answer.bestIndex !== r.bestIndex && <span className="text-muted"> (you chose “{r.answer.bestIndex === undefined ? "nothing" : r.options[r.answer.bestIndex]}”)</span>}</p>
+                  <p><strong className="text-bad">Worst:</strong> {r.options[r.worstIndex!]}{r.answer.worstIndex !== r.worstIndex && <span className="text-muted"> (you chose “{r.answer.worstIndex === undefined ? "nothing" : r.options[r.answer.worstIndex]}”)</span>}</p>
+                </>)}
+                {r.points && (<>
+                  <p>{r.points.hit.length ? <>You touched on: <strong>{r.points.hit.join(", ")}</strong>.</> : "None of the key ideas were found."}</p>
+                  <p className="text-muted">This score only looks for key words. It can’t judge your argument, so compare your answer with the points below or ask someone to read it.</p>
+                </>)}
+                <p className="note">{r.explanation}</p>
+              </div>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     );
   }
 
+  const item = bank.items[index];
+  const a = answers[item.id] ?? {};
+  const put = (next: Answer) => setAnswers((all) => ({ ...all, [item.id]: { ...all[item.id], ...next } }));
+  const done = bank.items.filter((i) => answered(i, answers[i.id])).length;
+  const last = index === bank.items.length - 1;
+
   return (
-    <div className="space-y-5">
-      {/* Sticky Timer Bar */}
-      <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E5E4] bg-white/95 px-5 py-3 backdrop-blur">
-        <div>
-          <p className="text-[14px] font-semibold text-[#0F172A]">{activeBank.title}</p>
-          <p className="font-mono text-[11px] text-[#64748B]">
-            {Object.keys(answers).length}/{activeBank.items.length} answered
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 font-mono text-[13px] font-semibold ${
-              secondsLeft < 60
-                ? "bg-[#FEF2F2] text-[#B91C1C]"
-                : "bg-[#FAF9F6] text-[#0F172A] border border-[#E7E5E4]"
-            }`}
-          >
-            <Clock className="h-3.5 w-3.5" />
-            {mm}:{ss}
-          </span>
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={handleSubmit}
-            className="btn-primary rounded-xl px-4 py-1.5 text-[13px] font-medium disabled:opacity-50"
-          >
-            {submitting ? "Grading…" : "Submit & Grade"}
-          </button>
-        </div>
+    <div className="mx-auto max-w-2xl">
+      <div className="sticky top-16 z-20 -mx-4 flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-3">
+        <span className="font-semibold">{bank.items.length > 1 ? `Question ${index + 1} of ${bank.items.length}` : bank.title}</span>
+        <span role="timer" className={`text-[20px] font-bold tabular-nums ${left < 60 ? "text-bad" : ""}`}><span className="sr-only">Time left </span>{clock(left)}</span>
+      </div>
+      {error && <p className="note note-bad mt-4" role="alert">{error}</p>}
+
+      <div className="py-7">
+        {item.stimulus && <p className="note mb-5 text-[16px] leading-relaxed">{item.stimulus.replace(/^Passage: '([\s\S]*)'$/, "$1")}</p>}
+        <h2 className="text-[20px] font-bold leading-snug">{item.prompt}</h2>
+
+        {item.itemType === "mcq" && item.options && (
+          <div className="mt-5 grid gap-2">
+            {order[item.id].map((n) => <button key={n} type="button" className="choice" aria-pressed={a.selectedIndex === n} onClick={() => put({ selectedIndex: n })}>{item.options![n]}</button>)}
+          </div>
+        )}
+
+        {item.itemType === "sjt_best_worst" && item.options && (
+          <>
+            <p className="mt-2 text-[15px] text-muted">Mark one as best and one as worst.</p>
+            <ul className="mt-4 space-y-2.5">
+              {order[item.id].map((n) => (
+                <li key={n} className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <span className="text-[15px] leading-relaxed">{item.options![n]}</span>
+                  <span className="flex shrink-0 gap-2">
+                    <button type="button" aria-pressed={a.bestIndex === n} className={`btn !px-4 ${a.bestIndex === n ? "btn-main" : "btn-quiet"}`} onClick={() => put({ bestIndex: n, ...(a.worstIndex === n ? { worstIndex: undefined } : {}) })}>Best</button>
+                    <button type="button" aria-pressed={a.worstIndex === n} className={`btn !px-4 ${a.worstIndex === n ? "bg-bad text-white" : "btn-quiet"}`} onClick={() => put({ worstIndex: n, ...(a.bestIndex === n ? { bestIndex: undefined } : {}) })}>Worst</button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        {(item.itemType === "short_response" || item.itemType === "essay_prompt") && (
+          <div className="mt-5">
+            <label className="label" htmlFor="answer">Your answer</label>
+            <textarea id="answer" className="field" rows={item.itemType === "essay_prompt" ? 16 : 7} maxLength={6000} value={a.textResponse ?? ""} onChange={(e) => put({ textResponse: e.target.value })} />
+            <p className="mt-1 text-[14px] text-muted">{wordCount(a.textResponse ?? "")} words. At least {MIN_WORDS} are needed for a score.</p>
+          </div>
+        )}
       </div>
 
-      {/* Items */}
-      <div className="space-y-4">
-        {activeBank.items.map((item, idx) => {
-          const current = answers[item.id] || {};
-          return (
-            <article key={item.id} className="card-minimal p-6">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[11px] font-semibold text-[#C26D2D]">
-                  Q{String(idx + 1).padStart(2, "0")}
-                </span>
-                <span className="rounded bg-[#FAF9F6] px-2 py-0.5 font-mono text-[10px] uppercase text-[#64748B] border border-[#E7E5E4]">
-                  {item.itemType.replaceAll("_", " ")}
-                </span>
-              </div>
-
-              {item.stimulus && (
-                <p className="mt-3 rounded-xl border border-[#E7E5E4] bg-[#FAF9F6] p-3.5 text-[13px] italic leading-relaxed text-[#475569]">
-                  {item.stimulus}
-                </p>
-              )}
-
-              <p className="mt-3 text-[15px] font-semibold leading-snug text-[#0F172A]">
-                {item.prompt}
-              </p>
-
-              {item.itemType === "mcq" && item.options && (
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {item.options.map((opt, optIdx) => {
-                    const selected = current.selectedIndex === optIdx;
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() =>
-                          setAnswers((prev) => ({
-                            ...prev,
-                            [item.id]: { selectedIndex: optIdx },
-                          }))
-                        }
-                        className={`rounded-xl border px-4 py-3 text-left text-[13px] font-medium transition-colors ${
-                          selected
-                            ? "border-[#0F172A] bg-[#0F172A] text-white"
-                            : "border-[#E7E5E4] bg-[#FAF9F6] text-[#0F172A] hover:border-[#0F172A]/40"
-                        }`}
-                      >
-                        {opt}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {item.itemType === "sjt_best_worst" && item.options && (
-                <div className="mt-4 space-y-2">
-                  {item.options.map((opt, optIdx) => {
-                    const isBest = current.bestIndex === optIdx;
-                    const isWorst = current.worstIndex === optIdx;
-                    return (
-                      <div
-                        key={opt}
-                        className="flex flex-col gap-2 rounded-xl border border-[#E7E5E4] bg-[#FAF9F6] p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <p className="text-[13px] text-[#0F172A]">{opt}</p>
-                        <div className="flex shrink-0 gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setAnswers((prev) => ({
-                                ...prev,
-                                [item.id]: {
-                                  ...prev[item.id],
-                                  bestIndex: optIdx,
-                                  worstIndex:
-                                    prev[item.id]?.worstIndex === optIdx
-                                      ? undefined
-                                      : prev[item.id]?.worstIndex,
-                                },
-                              }))
-                            }
-                            className={`rounded-lg px-2.5 py-1 text-[11px] font-medium ${
-                              isBest
-                                ? "bg-[#15803D] text-white"
-                                : "border border-[#E7E5E4] bg-white text-[#334155]"
-                            }`}
-                          >
-                            Best
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setAnswers((prev) => ({
-                                ...prev,
-                                [item.id]: {
-                                  ...prev[item.id],
-                                  worstIndex: optIdx,
-                                  bestIndex:
-                                    prev[item.id]?.bestIndex === optIdx
-                                      ? undefined
-                                      : prev[item.id]?.bestIndex,
-                                },
-                              }))
-                            }
-                            className={`rounded-lg px-2.5 py-1 text-[11px] font-medium ${
-                              isWorst
-                                ? "bg-[#B91C1C] text-white"
-                                : "border border-[#E7E5E4] bg-white text-[#334155]"
-                            }`}
-                          >
-                            Worst
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {(item.itemType === "short_response" ||
-                item.itemType === "essay_prompt") && (
-                <textarea
-                  rows={item.itemType === "essay_prompt" ? 8 : 4}
-                  value={current.textResponse || ""}
-                  onChange={(e) =>
-                    setAnswers((prev) => ({
-                      ...prev,
-                      [item.id]: { textResponse: e.target.value },
-                    }))
-                  }
-                  placeholder="Write a structured, evidence-backed response…"
-                  className="mt-4 w-full rounded-xl border border-[#E7E5E4] bg-[#FAF9F6] p-3.5 text-[13px] leading-relaxed outline-none focus:border-[#0F172A] focus:bg-white"
-                />
-              )}
-            </article>
-          );
-        })}
+      <div className="flex justify-between gap-3">
+        <button type="button" className="btn btn-quiet" disabled={index === 0} onClick={() => setIndex(index - 1)}>Back</button>
+        {last ? (
+          <button type="button" className="btn btn-main" disabled={busy !== ""} onClick={() => {
+            const missing = bank.items.length - done;
+            if (missing && !confirm(missing === 1 ? "One question isn’t finished. Finish the test anyway?" : `${missing} questions aren’t finished. Finish the test anyway?`)) return;
+            void submit();
+          }}>{busy === "submit" ? "Marking…" : "Finish"}</button>
+        ) : (
+          <button type="button" className="btn btn-main" onClick={() => setIndex(index + 1)}>Next</button>
+        )}
       </div>
     </div>
   );

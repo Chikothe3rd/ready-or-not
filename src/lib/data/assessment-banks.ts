@@ -33,7 +33,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   // ===================== APTITUDE ACADEMY =====================
   {
     slug: "aptitude-numerical",
-    title: "Numerical Reasoning (IDC / Banking Bar)",
+    title: "Numerical reasoning",
     category: "aptitude",
     domain: "numerical",
     programmeSlug: "idc-2027-junior-analyst",
@@ -41,15 +41,15 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
     timeLimitSeconds: 600,
     targetPaceSecondsPerItem: 100,
     benchmarkPct: 75,
-    benchmarkLabel: "IDC 2025 aptitude shortlist proxy (top ~27%)",
+    benchmarkLabel: "our practice target",
     description:
-      "Percentages, ratios, FX conversion, revenue growth, and funnel math calibrated to Zambian banking and investment trainee tests.",
+      "Percentages, ratios, exchange rates, growth and profit.",
     items: [
       {
         id: "num-1",
         itemType: "mcq",
         prompt:
-          "In 2025, 500 applicants applied to a graduate trainee programme and 136 were shortlisted for aptitude testing. What percentage reached the aptitude stage?",
+          "For one programme, 500 people applied and 136 were shortlisted for aptitude testing. What percentage reached the aptitude stage?",
         options: ["22.4%", "25.0%", "27.2%", "31.6%"],
         correctIndex: 2,
         explanation: "136 ÷ 500 = 0.272 = 27.2%.",
@@ -116,16 +116,16 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   },
   {
     slug: "aptitude-verbal",
-    title: "Verbal & Critical Comprehension",
+    title: "Verbal reasoning",
     category: "aptitude",
     domain: "verbal",
     difficultyTier: "graduate",
     timeLimitSeconds: 480,
     targetPaceSecondsPerItem: 95,
     benchmarkPct: 70,
-    benchmarkLabel: "Graduate shortlisting benchmark",
+    benchmarkLabel: "our practice target",
     description:
-      "Evaluate arguments, distinguish stated facts from assumptions, and spot logical leaps inside business memos.",
+      "Tell facts from assumptions, and spot weak arguments.",
     items: [
       {
         id: "ver-1",
@@ -218,16 +218,16 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   },
   {
     slug: "aptitude-logical",
-    title: "Logical & Deductive Reasoning",
+    title: "Logical reasoning",
     category: "aptitude",
     domain: "logical",
     difficultyTier: "graduate",
     timeLimitSeconds: 480,
     targetPaceSecondsPerItem: 95,
     benchmarkPct: 70,
-    benchmarkLabel: "Analytical screening benchmark",
+    benchmarkLabel: "our practice target",
     description:
-      "Pattern sequences, conditional rules, scheduling constraints, and structured deduction.",
+      "Number patterns, if-then rules, ordering and sets.",
     items: [
       {
         id: "log-1",
@@ -293,7 +293,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   // ===================== PSYCHOMETRIC LAB (SJTs) =====================
   {
     slug: "sjt-banking-compliance",
-    title: "Banking Compliance & Open Day SJT",
+    title: "Banking and teamwork",
     category: "psychometric_sjt",
     domain: "sjt",
     disciplineSlug: "banking-finance",
@@ -302,9 +302,9 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
     timeLimitSeconds: 600,
     targetPaceSecondsPerItem: 150,
     benchmarkPct: 70,
-    benchmarkLabel: "Access Bank ELTP alignment bar",
+    benchmarkLabel: "our practice target",
     description:
-      "Choose the Most Effective and Least Effective action across banking compliance, KYC pressure, and Open Day teamwork dilemmas.",
+      "Choose the best and worst response to pressure from clients, teams and rules.",
     items: [
       {
         id: "sjt-b1",
@@ -382,7 +382,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   },
   {
     slug: "sjt-investment-ethics",
-    title: "Fiduciary Duty & Investment Ethics SJT",
+    title: "Investment ethics",
     category: "psychometric_sjt",
     domain: "sjt",
     disciplineSlug: "economics",
@@ -391,9 +391,9 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
     timeLimitSeconds: 600,
     targetPaceSecondsPerItem: 150,
     benchmarkPct: 72,
-    benchmarkLabel: "IDC governance & objectivity bar",
+    benchmarkLabel: "our practice target",
     description:
-      "Situational judgement scenarios testing analytical independence, conflict-of-interest handling, and public-sector stewardship.",
+      "Conflicts of interest, honest analysis and public money.",
     items: [
       {
         id: "sjt-i1",
@@ -453,7 +453,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   },
   {
     slug: "sjt-workplace-engineering",
-    title: "Workplace Ownership & Safety SJT",
+    title: "Safety and honesty at work",
     category: "psychometric_sjt",
     domain: "sjt",
     disciplineSlug: "mining-geology-ai",
@@ -462,9 +462,9 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
     timeLimitSeconds: 600,
     targetPaceSecondsPerItem: 150,
     benchmarkPct: 72,
-    benchmarkLabel: "KoBold intellectual honesty & safety bar",
+    benchmarkLabel: "our practice target",
     description:
-      "Test your judgement on model uncertainty, field safety escalations, and honest communication when results fail.",
+      "Unsafe work, bad results and being challenged by a senior.",
     items: [
       {
         id: "sjt-e1",
@@ -526,7 +526,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   // ===================== TECHNICAL ASSESSMENT CENTRE (7 Tracks) =====================
   {
     slug: "tech-business-admin",
-    title: "Business Administration Technical Case",
+    title: "Business administration",
     category: "technical",
     domain: "business_admin",
     disciplineSlug: "business-admin",
@@ -534,8 +534,8 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
     timeLimitSeconds: 600,
     targetPaceSecondsPerItem: 150,
     benchmarkPct: 70,
-    benchmarkLabel: "Management trainee technical bar",
-    description: "Break-even, KPI prioritisation, margin protection, and stakeholder trade-offs.",
+    benchmarkLabel: "our practice target",
+    description: "Break-even, useful measures and priorities.",
     items: [
       {
         id: "tba-1",
@@ -575,7 +575,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
         itemType: "short_response",
         prompt:
           "A Zambian retail chain sees Lusaka store queues hurting repeat sales. Outline 3 prioritized actions and 1 metric you would track for 30 days.",
-        rubricKeywords: ["queue", "staff", "peak", "metric", "wait", "time", "checkout", "conversion", "shift", "customer", "pilot"],
+        rubricKeywords: ["staff", "peak", "metric", "wait", "time", "checkout", "conversion", "shift", "customer", "pilot"],
         explanation:
           "Strong responses pair immediate root-cause actions (peak-hour shifts, express lane, digital payment) with a concrete KPI like average wait time or abandoned baskets.",
         competencyTags: ["operations", "kpi-design"],
@@ -585,7 +585,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   },
   {
     slug: "tech-information-technology",
-    title: "Information Technology (IT) Technical Track",
+    title: "Information technology",
     category: "technical",
     domain: "it",
     disciplineSlug: "information-technology",
@@ -593,8 +593,8 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
     timeLimitSeconds: 600,
     targetPaceSecondsPerItem: 150,
     benchmarkPct: 70,
-    benchmarkLabel: "Enterprise IT graduate bar",
-    description: "Networking layers, DNS troubleshooting, Zero-Trust security, SQL, and incident triage.",
+    benchmarkLabel: "our practice target",
+    description: "Networks, security, backups and handling an outage.",
     items: [
       {
         id: "tit-1",
@@ -652,7 +652,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   },
   {
     slug: "tech-software-engineering",
-    title: "Software Engineering Technical Track",
+    title: "Software engineering",
     category: "technical",
     domain: "software_engineering",
     disciplineSlug: "software-engineering",
@@ -660,8 +660,8 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
     timeLimitSeconds: 720,
     targetPaceSecondsPerItem: 180,
     benchmarkPct: 70,
-    benchmarkLabel: "Graduate Software Engineer bar",
-    description: "HTTP/REST auth semantics, Postgres indexing, Big-O complexity, and pragmatic system design.",
+    benchmarkLabel: "our practice target",
+    description: "APIs, databases, speed and safe design.",
     items: [
       {
         id: "tsw-1",
@@ -715,7 +715,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   },
   {
     slug: "tech-marketing",
-    title: "Marketing & Growth Technical Track",
+    title: "Marketing",
     category: "technical",
     domain: "marketing",
     disciplineSlug: "marketing",
@@ -723,8 +723,8 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
     timeLimitSeconds: 600,
     targetPaceSecondsPerItem: 150,
     benchmarkPct: 70,
-    benchmarkLabel: "Commercial & Marketing graduate bar",
-    description: "LTV:CAC economics, funnel leak diagnosis, segmentation, and campaign ROI.",
+    benchmarkLabel: "our practice target",
+    description: "Customer value, sign-up problems and campaign budgets.",
     items: [
       {
         id: "tmk-1",
@@ -778,7 +778,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   },
   {
     slug: "tech-economics",
-    title: "Economics & Policy Technical Track",
+    title: "Economics",
     category: "technical",
     domain: "economics",
     disciplineSlug: "economics",
@@ -786,8 +786,8 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
     timeLimitSeconds: 600,
     targetPaceSecondsPerItem: 150,
     benchmarkPct: 72,
-    benchmarkLabel: "Analyst / Economics graduate bar",
-    description: "Zambian macro transmission, inflation/FX dynamics, elasticity, and NPV project appraisal.",
+    benchmarkLabel: "our practice target",
+    description: "Copper, the kwacha, inflation and project value.",
     items: [
       {
         id: "tec-1",
@@ -846,7 +846,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   },
   {
     slug: "tech-banking-finance",
-    title: "Banking & Finance Technical Track",
+    title: "Banking and finance",
     category: "technical",
     domain: "banking_finance",
     disciplineSlug: "banking-finance",
@@ -854,8 +854,8 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
     timeLimitSeconds: 600,
     targetPaceSecondsPerItem: 150,
     benchmarkPct: 72,
-    benchmarkLabel: "Access Bank / Stanbic / Big-4 bar",
-    description: "Financial statement linkages, 5 Cs of credit, KYC/AML controls, and DSCR intuition.",
+    benchmarkLabel: "our practice target",
+    description: "Statements, credit, cash and compliance.",
     items: [
       {
         id: "tbf-1",
@@ -914,7 +914,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   },
   {
     slug: "tech-mining-geology-ai",
-    title: "Mining, Geology & AI Technical Track",
+    title: "Mining, geology and AI",
     category: "technical",
     domain: "mining_ai",
     disciplineSlug: "mining-geology-ai",
@@ -923,8 +923,8 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
     timeLimitSeconds: 720,
     targetPaceSecondsPerItem: 180,
     benchmarkPct: 75,
-    benchmarkLabel: "KoBold exploration & AI rigour bar",
-    description: "Spatial data leakage, exploration uncertainty, assay QC, and responsible AI boundaries.",
+    benchmarkLabel: "our practice target",
+    description: "Uncertain data, sampling and the limits of AI.",
     items: [
       {
         id: "tma-1",
@@ -990,7 +990,7 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
   // ===================== ESSAY PRACTICE =====================
   {
     slug: "essay-access-bank-eltp",
-    title: "Access Bank ELTP Timed Essay Practice",
+    title: "Timed essay",
     category: "essay",
     domain: "essay",
     disciplineSlug: "banking-finance",
@@ -999,9 +999,9 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
     timeLimitSeconds: 1800,
     targetPaceSecondsPerItem: 1800,
     benchmarkPct: 75,
-    benchmarkLabel: "Access Bank ELTP written clarity bar",
+    benchmarkLabel: "our practice target",
     description:
-      "Timed 400–600 word essay prompt mirroring banking, financial inclusion, and commercial ethics essays.",
+      "One essay about banking in Zambia, in 30 minutes.",
     items: [
       {
         id: "ess-1",
@@ -1046,4 +1046,17 @@ export function getSanitizedBankForClient(bank: AssessmentBankDef) {
       maxScore: item.maxScore,
     })),
   };
+}
+
+/** What the test list shows. No questions or answers. */
+export function bankCards(categories: AssessmentBankDef["category"][]) {
+  return ASSESSMENT_BANKS.filter((b) => categories.includes(b.category)).map((b) => ({
+    slug: b.slug,
+    title: b.title,
+    disciplineSlug: b.disciplineSlug,
+    timeLimitSeconds: b.timeLimitSeconds,
+    itemCount: b.items.length,
+    benchmarkPct: b.benchmarkPct,
+    description: b.description,
+  }));
 }

@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { evaluateInterview } from "@/lib/ai/engine";
+import { evaluateInterview, mayUseAi } from "@/lib/ai/engine";
 import { getDisciplineTracks, getProgrammeBySlug } from "@/lib/data/repository";
 import {
   getAuthenticatedSupabaseUser,
   PREVIEW_INTERVIEWS_COOKIE,
   readPreviewCookie,
+  fitCookie,
+  GUEST_COOKIE_OPTIONS,
   type StoredInterviewSummary,
 } from "@/lib/data/store";
 
@@ -14,14 +16,14 @@ const EvalRequestSchema = z.object({
   mode: z.enum(["screening", "technical", "panel", "final", "statement_defence"]),
   disciplineSlug: z.string(),
   programmeSlug: z.string().optional(),
-  cvText: z.string().optional(),
+  cvText: z.string().max(8000).optional(),
   history: z.array(
     z.object({
       role: z.enum(["interviewer", "candidate"]),
-      personaName: z.string(),
-      text: z.string(),
+      personaName: z.string().max(80),
+      text: z.string().max(4000),
     })
-  ),
+  ).max(60),
 });
 
 export async function POST(req: NextRequest) {
@@ -38,7 +40,13 @@ export async function POST(req: NextRequest) {
     ? await getProgrammeBySlug(input.programmeSlug)
     : null;
 
+  if (!input.history.some((t) => t.role === "candidate")) {
+    return NextResponse.json({ error: "Answer at least one question first." }, { status: 400 });
+  }
+
+  const auth = await getAuthenticatedSupabaseUser();
   const evaluation = await evaluateInterview({
+    allowAi: mayUseAi({ userId: auth?.user.id, mode: input.mode }),
     mode: input.mode,
     discipline,
     programme,
@@ -48,7 +56,6 @@ export async function POST(req: NextRequest) {
 
   const completedAt = new Date().toISOString();
 
-  const auth = await getAuthenticatedSupabaseUser();
   if (auth && !input.sessionId.startsWith("int-")) {
     await auth.supabase.from("interview_evaluations").upsert(
       {
@@ -81,18 +88,10 @@ export async function POST(req: NextRequest) {
     completedAt,
   };
 
-  const existing = await readPreviewCookie<StoredInterviewSummary[]>(
-    PREVIEW_INTERVIEWS_COOKIE,
-    []
-  );
-  const next = [summary, ...existing].slice(0, 15);
-
   const res = NextResponse.json({ ok: true, evaluation });
-  res.cookies.set(PREVIEW_INTERVIEWS_COOKIE, JSON.stringify(next), {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  if (!auth) {
+    const existing = await readPreviewCookie<StoredInterviewSummary[]>(PREVIEW_INTERVIEWS_COOKIE, []);
+    res.cookies.set(PREVIEW_INTERVIEWS_COOKIE, fitCookie([summary, ...existing]), GUEST_COOKIE_OPTIONS);
+  }
   return res;
 }

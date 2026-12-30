@@ -1,159 +1,54 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
 
-interface AdminProgramme {
-  id: string;
-  slug: string;
-  title: string;
-  ai_writing_policy: "allowed" | "feedback_only" | "strictly_prohibited";
-  status: "open" | "upcoming" | "closed" | "evergreen";
-  is_flagship: boolean;
-}
+interface AdminProgramme { id: string; title: string; ai_writing_policy: string; status: string; organisations: { name: string } | null }
+interface AuditEvent { id: string; event_type: string; entity_type: string; created_at: string }
 
-interface AuditEvent {
-  id: string;
-  event_type: string;
-  entity_type: string;
-  created_at: string;
-}
+const STATUS = { open: "Open", upcoming: "Coming soon", closed: "Closed", evergreen: "Not confirmed" };
+const POLICY = { feedback_only: "Comments only", strictly_prohibited: "No AI", allowed: "AI allowed" };
 
 export function AdminPortalClient() {
-  const [programmes, setProgrammes] = useState<AdminProgramme[]>([]);
+  const [programmes, setProgrammes] = useState<AdminProgramme[] | null>(null);
   const [audits, setAudits] = useState<AuditEvent[]>([]);
-  const [stats, setStats] = useState({ attemptsCount: 0, interviewsCount: 0 });
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     fetch("/api/admin")
-      .then((r) => r.json())
-      .then((d) => {
-        setProgrammes(d.programmes || []);
-        setAudits(d.auditEvents || []);
-        if (d.stats) setStats(d.stats);
-      });
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
+      .then((d) => { setProgrammes(d.programmes); setAudits(d.auditEvents); })
+      .catch(() => setMessage("The list didn’t load. Reload the page."));
   }, []);
 
-  async function updatePolicy(
-    id: string,
-    aiWritingPolicy: AdminProgramme["ai_writing_policy"]
-  ) {
+  async function update(p: AdminProgramme, change: { status?: string; aiWritingPolicy?: string }) {
     const res = await fetch("/api/admin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "update_programme_policy",
-        id,
-        aiWritingPolicy,
-      }),
-    });
-    if (res.ok) {
-      setProgrammes((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, ai_writing_policy: aiWritingPolicy } : p))
-      );
-      setStatusMsg("Policy updated and logged to audit_events.");
-    }
+      body: JSON.stringify({ action: "update_programme_policy", id: p.id, ...change }),
+    }).catch(() => null);
+    if (!res?.ok) return setMessage("That change wasn’t saved. Try again.");
+    setProgrammes((all) => all!.map((x) => (x.id === p.id ? { ...x, status: change.status ?? x.status, ai_writing_policy: change.aiWritingPolicy ?? x.ai_writing_policy } : x)));
+    setMessage(`${p.organisations?.name ?? p.title} updated.`);
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="card-minimal p-5">
-          <p className="font-mono text-2xl font-semibold text-[#0F172A]">
-            {programmes.length}
-          </p>
-          <p className="text-[12px] text-[#64748B]">Managed programmes</p>
-        </div>
-        <div className="card-minimal p-5">
-          <p className="font-mono text-2xl font-semibold text-[#0F172A]">
-            {stats.attemptsCount}
-          </p>
-          <p className="text-[12px] text-[#64748B]">Assessment attempts</p>
-        </div>
-        <div className="card-minimal p-5">
-          <p className="font-mono text-2xl font-semibold text-[#0F172A]">
-            {stats.interviewsCount}
-          </p>
-          <p className="text-[12px] text-[#64748B]">Interview sessions</p>
-        </div>
-      </div>
-
-      {statusMsg && (
-        <div className="flex items-center gap-2 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-2.5 text-[13px] font-medium text-[#15803D]">
-          <ShieldCheck className="h-4 w-4" />
-          {statusMsg}
-        </div>
-      )}
-
-      <div className="card-minimal overflow-x-auto p-6">
-        <h2 className="text-lg font-semibold text-[#0F172A]">
-          Programmes & AI Writing Policies
-        </h2>
-        <table className="mt-4 w-full text-left text-[13px]">
-          <thead>
-            <tr className="border-b border-[#E7E5E4] font-mono text-[11px] uppercase text-[#64748B]">
-              <th className="py-2 pr-4">Programme</th>
-              <th className="py-2 pr-4">Status</th>
-              <th className="py-2">AI Policy</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#E7E5E4]">
-            {programmes.map((p) => (
-              <tr key={p.id}>
-                <td className="py-3 pr-4 font-medium text-[#0F172A]">{p.title}</td>
-                <td className="py-3 pr-4 font-mono text-[11px] uppercase text-[#64748B]">
-                  {p.status}
-                </td>
-                <td className="py-3">
-                  <select
-                    value={p.ai_writing_policy}
-                    onChange={(e) =>
-                      updatePolicy(
-                        p.id,
-                        e.target.value as AdminProgramme["ai_writing_policy"]
-                      )
-                    }
-                    className="rounded-lg border border-[#E7E5E4] bg-[#FAF9F6] px-2.5 py-1 text-[12px]"
-                  >
-                    <option value="allowed">Allowed</option>
-                    <option value="feedback_only">Feedback Only</option>
-                    <option value="strictly_prohibited">Strictly Prohibited</option>
-                  </select>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="card-minimal p-6">
-        <h2 className="text-lg font-semibold text-[#0F172A]">
-          Recent Audit & Integrity Events
-        </h2>
-        {audits.length === 0 ? (
-          <p className="mt-3 text-[13px] text-[#64748B]">
-            No audit events recorded yet. Policy blocks, attestations, and admin edits
-            appear here automatically.
-          </p>
-        ) : (
-          <ul className="mt-3 space-y-2">
-            {audits.map((a) => (
-              <li
-                key={a.id}
-                className="flex items-center justify-between rounded-xl border border-[#E7E5E4] bg-[#FAF9F6] px-4 py-2 text-[12px]"
-              >
-                <span className="font-mono font-medium text-[#0F172A]">
-                  {a.event_type} · {a.entity_type}
-                </span>
-                <span className="font-mono text-[#64748B]">
-                  {new Date(a.created_at).toLocaleString()}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+    <div className="space-y-9">
+      {message && <p className="note" role="status">{message}</p>}
+      <ul className="divide-y divide-line border-y border-line">
+        {(programmes ?? []).map((p) => (
+          <li key={p.id} className="grid gap-3 py-4 sm:grid-cols-[1fr_170px_170px] sm:items-center">
+            <span><strong className="block">{p.organisations?.name}</strong><span className="text-[15px] text-muted">{p.title}</span></span>
+            <select className="field" aria-label={`Status of ${p.organisations?.name}`} value={p.status} onChange={(e) => update(p, { status: e.target.value })}>{Object.entries(STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            <select className="field" aria-label={`AI rule for ${p.organisations?.name}`} value={p.ai_writing_policy} onChange={(e) => update(p, { aiWritingPolicy: e.target.value })}>{Object.entries(POLICY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          </li>
+        ))}
+      </ul>
+      <section>
+        <h2 className="text-[20px] font-bold">Recent changes</h2>
+        {audits.length ? (
+          <ul className="mt-2 space-y-1 text-[15px]">{audits.map((a) => <li key={a.id}>{new Date(a.created_at).toLocaleString("en-GB")}: {a.event_type.replaceAll("_", " ")}</li>)}</ul>
+        ) : <p className="mt-2 text-muted">Nothing yet.</p>}
+      </section>
     </div>
   );
 }

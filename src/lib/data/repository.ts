@@ -94,6 +94,7 @@ export async function getProgrammes(filters?: {
               aiWritingPolicy:
                 (dbRow.ai_writing_policy as Programme["aiWritingPolicy"]) ||
                 seed.aiWritingPolicy,
+              status: (dbRow.status as Programme["status"]) || seed.status,
               isFlagship:
                 typeof dbRow.is_flagship === "boolean"
                   ? dbRow.is_flagship
@@ -191,11 +192,11 @@ export async function getCurrentCandidateProfile(): Promise<CandidateProfile | n
     const parsed = JSON.parse(raw) as Partial<CandidateProfile>;
     return {
       id: parsed.id || "preview-candidate",
-      fullName: parsed.fullName || "Chikoma Graduate",
+      fullName: parsed.fullName || "Graduate",
       email: parsed.email || "candidate@preview.readyornot.zm",
       role: "candidate",
       countryCode: parsed.countryCode || "ZM",
-      universityName: parsed.universityName || "University of Zambia",
+      universityName: parsed.universityName || "",
       degreeField: parsed.degreeField || "",
       graduationYear: parsed.graduationYear || 2026,
       primaryDisciplineSlug: parsed.primaryDisciplineSlug || "software-engineering",

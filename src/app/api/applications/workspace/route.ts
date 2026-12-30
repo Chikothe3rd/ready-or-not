@@ -10,6 +10,24 @@ const SaveDraftSchema = z.object({
   attestationAccepted: z.boolean().optional(),
 });
 
+/** The latest saved version of each kind of draft for one programme. */
+export async function GET(req: NextRequest) {
+  const slug = req.nextUrl.searchParams.get("programme") ?? "";
+  const auth = await getAuthenticatedSupabaseUser();
+  if (!auth) return NextResponse.json({ mode: "guest", drafts: {} });
+
+  const { data } = await auth.supabase
+    .from("application_drafts")
+    .select("draft_type, content_text, version, application_workspaces!inner(programmes!inner(slug))")
+    .eq("user_id", auth.user.id)
+    .eq("application_workspaces.programmes.slug", slug)
+    .order("version", { ascending: false })
+    .limit(60);
+  const drafts: Record<string, string> = {};
+  for (const row of data ?? []) drafts[row.draft_type as string] ??= row.content_text as string;
+  return NextResponse.json({ mode: "account", drafts });
+}
+
 export async function POST(req: NextRequest) {
   const raw = await req.json().catch(() => null);
   const parsed = SaveDraftSchema.safeParse(raw);
@@ -33,7 +51,7 @@ export async function POST(req: NextRequest) {
     wordCount > 1000
   ) {
     return NextResponse.json(
-      { error: "KoBold Metals personal statements are capped at 1,000 words." },
+      { error: "KoBold’s statement can be at most 1,000 words." },
       { status: 400 }
     );
   }
@@ -71,7 +89,7 @@ export async function POST(req: NextRequest) {
 
         const nextVersion = ((prevDrafts?.[0]?.version as number) || 0) + 1;
 
-        await auth.supabase.from("application_drafts").insert({
+        const { error: draftError } = await auth.supabase.from("application_drafts").insert({
           workspace_id: workspace.id,
           user_id: auth.user.id,
           draft_type: draftType,
@@ -80,6 +98,9 @@ export async function POST(req: NextRequest) {
           word_count: wordCount,
           is_active: true,
         });
+        if (draftError) {
+          return NextResponse.json({ error: "Could not save the draft. Try again." }, { status: 500 });
+        }
 
         if (attestationAccepted) {
           await auth.supabase.from("integrity_attestations").insert({
@@ -107,6 +128,7 @@ export async function POST(req: NextRequest) {
         });
       }
     }
+    return NextResponse.json({ error: "Could not save the draft. Try again." }, { status: 500 });
   }
 
   return NextResponse.json({

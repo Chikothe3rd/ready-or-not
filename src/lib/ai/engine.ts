@@ -33,11 +33,28 @@ export interface InterviewEvaluationResult {
   summaryFeedback: string;
 }
 
+/** On Vercel the gateway signs in by itself. The OIDC token is in a request header there, not in the environment. */
 export function isAiGatewayAvailable(): boolean {
   return Boolean(
     process.env.AI_GATEWAY_API_KEY?.trim() ||
-      process.env.VERCEL_OIDC_TOKEN?.trim()
+      process.env.VERCEL_OIDC_TOKEN?.trim() ||
+      process.env.VERCEL === "1"
   );
+}
+
+const recentCalls = new Map<string, number[]>();
+const AI_CALLS_PER_HOUR = 60;
+
+/**
+ * AI calls cost the owner money, so they need a signed-in person and stay under an hourly limit.
+ * Practice on a personal statement never uses AI, whoever the employer is.
+ */
+export function mayUseAi(opts: { userId?: string; mode?: string }, now = Date.now()): boolean {
+  if (!opts.userId || opts.mode === "statement_defence" || !isAiGatewayAvailable()) return false;
+  const calls = (recentCalls.get(opts.userId) ?? []).filter((t) => now - t < 3_600_000);
+  if (calls.length >= AI_CALLS_PER_HOUR) return false;
+  recentCalls.set(opts.userId, [...calls, now]);
+  return true;
 }
 
 /** Strip direct PII (email, phone, NRC digits) before calling external AI models. */
@@ -45,130 +62,95 @@ export function redactPii(text: string): string {
   return text
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[EMAIL_REDACTED]")
     .replace(/\b\d{6}\/\d{2}\/\d{1}\b/g, "[NRC_REDACTED]")
-    .replace(/(\+260|0)\s?9\d{1}\s?\d{3}\s?\d{4}/g, "[PHONE_REDACTED]")
+    .replace(/(?:\+?260|\b0)[\s-]?[79]\d(?:[\s-]?\d){7}\b/g, "[PHONE_REDACTED]")
     .slice(0, 6000);
 }
 
-export function getPersonasForMode(
-  mode: string,
-  programme?: Programme | null
-): Array<{ name: string; role: string; focus: string }> {
+export interface Persona {
+  role: string;
+  focus: string;
+}
+
+export function getPersonasForMode(mode: string, programme?: Programme | null): Persona[] {
   if (mode === "panel") {
     return [
-      {
-        name: "Ms. Chanda Mwamba",
-        role: "Head of HR",
-        focus: "Motivation, integrity, teamwork, and long-term fit",
-      },
-      {
-        name: "Mr. Kelvin Phiri",
-        role: "Operations / Hiring Manager",
-        focus: "Execution under pressure, priorities, and commercial impact",
-      },
-      {
-        name: "Dr. Thandiwe Lungu",
-        role: "Technical Lead",
-        focus: "First-principles reasoning, trade-offs, and CV depth",
-      },
+      { role: "Head of HR", focus: "Motivation, integrity, teamwork, and long-term fit" },
+      { role: "Hiring manager", focus: "Execution under pressure, priorities, and results" },
+      { role: "Technical lead", focus: "Reasoning from basics, trade-offs, and depth behind the CV" },
     ];
   }
   if (mode === "final") {
-    return [
-      {
-        name: "Ms. Chanda Mwamba",
-        role: programme?.slug === "access-bank-zambia-eltp" ? "Head of HR" : "Executive Committee Chair",
-        focus: "Executive clarity, ethics, motivation, and composure under pressure",
-      },
-    ];
+    return [{
+      role: programme?.slug === "access-bank-zambia-eltp" ? "Head of HR" : "Senior manager",
+      focus: "Clear thinking, ethics, motivation, and calm under pressure",
+    }];
   }
   if (mode === "statement_defence") {
-    return [
-      {
-        name: "Dr. Thandiwe Lungu",
-        role: "Technical Defence Interviewer",
-        focus: "Challenging claims, technical decisions, failure modes, and AI limitations",
-      },
-    ];
+    return [{ role: "Interviewer", focus: "Claims, decisions, failures, and the limits of AI" }];
   }
   if (mode === "technical") {
-    return [
-      {
-        name: "Mr. Mutale Banda",
-        role: "Senior Technical Assessor",
-        focus: "Domain accuracy, quantitative checks, and design trade-offs",
-      },
-    ];
+    return [{ role: "Technical interviewer", focus: "Accuracy, sensible estimates, and design trade-offs" }];
   }
-  return [
-    {
-      name: "Ms. Mapalo Tembo",
-      role: "Graduate Recruitment Lead",
-      focus: "Background clarity, CV alignment, motivation, and structured answers",
-    },
-  ];
+  return [{ role: "Recruiter", focus: "Clear background, fit with the CV, motivation, and structured answers" }];
 }
 
-export function extractClaimsFromDocuments(input: {
-  cvText?: string;
-  coverLetterText?: string;
-  statementText?: string;
-}): ExtractedClaim[] {
-  const claims: ExtractedClaim[] = [];
-  const sources: Array<{ text?: string; source: ExtractedClaim["source"] }> = [
-    { text: input.statementText, source: "statement" },
-    { text: input.cvText, source: "cv" },
-    { text: input.coverLetterText, source: "cover_letter" },
+const ACTION = /\b(built|build|designed|led|implemented|analy[sz]ed|reduced|increased|launched|automated|managed|developed|created|improved|deployed|tested|trained|supported|organi[sz]ed|wrote|ran|maintained|delivered|coordinated|researched|taught|fixed|migrated|integrated|sold|raised|won)\b/i;
+const CONTACT = /[|@]|https?:|www\.|\.com\b|(?:\d[\s-]?){8,}/i;
+
+/** Joins lines that a PDF wrapped in the middle of a sentence, then splits into sentences. */
+export function toSentences(text: string): string[] {
+  const blocks: string[] = [];
+  for (const raw of text.split(/\n+/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const bullet = /^[•●▪◦*–-]\s*/.test(line);
+    const clean = line.replace(/^[•●▪◦*–-]\s*/, "");
+    const last = blocks.at(-1);
+    const wrapped = last !== undefined && !bullet && !/[.!?:]$/.test(last) && (last.length > 60 || /^[a-z]/.test(clean));
+    if (wrapped) blocks[blocks.length - 1] = `${last} ${clean}`;
+    else blocks.push(clean);
+  }
+  return blocks.flatMap((b) => b.split(/(?<=[.!?])\s+(?=[A-Z])/)).map((x) => x.trim());
+}
+
+const PROBES: Record<ExtractedClaim["theme"], string[]> = {
+  metric: ["How was that number measured, and how much of it was your work?", "What was the number before you started?"],
+  technical: ["What simpler option did you consider, and why didn’t you choose it?", "What would break first if it had ten times more use?"],
+  leadership: ["What did someone in the group disagree with, and what did you do?", "What would the others say you did badly?"],
+  motivation: ["What have you done that shows this, apart from saying it?", "When was this hard to keep up?"],
+  project: ["What did you do yourself, and what did others do?", "How do you know that it worked?"],
+};
+
+/** Finds things the person says they did. Headings and contact details are never questions. */
+export function extractClaimsFromDocuments(input: { cvText?: string; coverLetterText?: string; statementText?: string }): ExtractedClaim[] {
+  const sources: Array<[string | undefined, ExtractedClaim["source"]]> = [
+    [input.statementText, "statement"],
+    [input.cvText, "cv"],
+    [input.coverLetterText, "cover_letter"],
   ];
-
-  const metricRx = /\b\d+(?:\.\d+)?%|\bZMW\s?\d[\d,.]*|\$\d[\d,.]*/i;
-  const actionRx = /\b(built|designed|led|implemented|analysed|analyzed|reduced|increased|launched|automated|managed|developed|created|improved|modeled|modelled|deployed)\b/i;
-
-  for (const s of sources) {
-    if (!s.text || s.text.trim().length < 20) continue;
-    const sentences = s.text
-      .replace(/\n+/g, ". ")
-      .split(/(?<=[.!?])\s+/)
-      .map((line) => line.trim())
-      .filter((line) => line.length >= 25 && line.length <= 240);
-
-    for (const sentence of sentences) {
-      if (claims.length >= 6) break;
-      const hasMetric = metricRx.test(sentence);
-      const hasAction = actionRx.test(sentence);
-      if (!hasMetric && !hasAction && claims.length >= 2) continue;
-
-      const theme: ExtractedClaim["theme"] = hasMetric
-        ? "metric"
-        : /led|managed|team|stakeholder/i.test(sentence)
-          ? "leadership"
-          : /why|passionate|motivated|mission|impact/i.test(sentence)
-            ? "motivation"
-            : /api|sql|python|model|ai|geolog|system|react|data|risk|campaign|npv/i.test(sentence)
-              ? "technical"
-              : "project";
-
-      const probeAngle =
-        theme === "metric"
-          ? "Verify the exact baseline, calculation method, and your personal share of that result."
-          : theme === "technical"
-            ? "Challenge the technical choice versus a simpler alternative and ask what fails first."
-            : theme === "leadership"
-              ? "Probe conflict, ownership, and a concrete mistake made while leading."
-              : theme === "motivation"
-                ? "Push past generic admiration toward evidence of genuine initiative."
-                : "Ask for concrete constraints, decisions made, and measurable outcomes.";
-
-      claims.push({
-        id: `claim-${claims.length + 1}`,
-        excerpt: sentence.slice(0, 160),
-        source: s.source,
-        theme,
-        probeAngle,
-      });
+  const found: Array<Omit<ExtractedClaim, "id" | "probeAngle">> = [];
+  for (const [text, source] of sources) {
+    if (!text) continue;
+    for (const sentence of toSentences(text)) {
+      const isStatement = source !== "cv" && /\b(I|my)\b/.test(sentence);
+      if (sentence.split(/\s+/).length < 5 || sentence.length > 320 || CONTACT.test(sentence)) continue;
+      if (!ACTION.test(sentence) && !isStatement) continue;
+      const theme: ExtractedClaim["theme"] =
+        /\d+(?:\.\d+)?\s?%|\bZMW\s?\d|\bK\d{3,}|\$\d|\b\d+ (?:users|people|students|customers|hours|farmers|members)/i.test(sentence) ? "metric"
+          : /\b(led|managed|team|coordinated|organi[sz]ed)\b/i.test(sentence) ? "leadership"
+          : /\b(API|SQL|Python|Java|JavaScript|React|database|software|system|app|application|network|model|website|code)\b/i.test(sentence) ? "technical"
+          : /\b(want|passion|motivat|dream|because I)\w*/i.test(sentence) ? "motivation"
+          : "project";
+      const excerpt = sentence.length > 160 ? `${sentence.slice(0, 160).replace(/\s+\S*$/, "")}…` : sentence.replace(/[.;,]+$/, "");
+      if (!found.some((f) => f.excerpt === excerpt)) found.push({ excerpt, source, theme });
     }
   }
-
-  return claims;
+  const used: Record<string, number> = {};
+  return found.slice(0, 6).map((c, i) => {
+    const n = used[c.theme] ?? 0;
+    used[c.theme] = n + 1;
+    return { ...c, id: `claim-${i + 1}`, probeAngle: PROBES[c.theme][n % PROBES[c.theme].length] };
+  });
 }
 
 export async function generateInterviewTurn(input: {
@@ -176,11 +158,11 @@ export async function generateInterviewTurn(input: {
   difficulty: string;
   discipline: DisciplineTrack;
   programme?: Programme | null;
-  personas: Array<{ name: string; role: string; focus: string }>;
+  personas: Persona[];
   cvText?: string;
   coverLetterText?: string;
-  statementText?: string;
   claims: ExtractedClaim[];
+  allowAi: boolean;
   history: InterviewTurnItem[];
 }): Promise<{
   reply: string;
@@ -197,15 +179,14 @@ export async function generateInterviewTurn(input: {
       ? input.claims[interviewerTurnsCount % input.claims.length]
       : null;
 
-  if (isAiGatewayAvailable()) {
+  if (input.allowAi) {
     try {
-      const transcript = input.history
-        .slice(-10)
-        .map((t) => `${t.personaName}: ${t.text}`)
-        .join("\n");
+      const transcript = redactPii(
+        input.history.slice(-10).map((t) => `${t.personaName}: ${t.text}`).join("\n").slice(-6000)
+      );
 
       const systemPrompt = [
-        `You are ${persona.name}, ${persona.role}, conducting a realistic ${input.difficulty}-level ${input.mode.replaceAll("_", " ")} interview.`,
+        `You are the ${persona.role}, conducting a realistic ${input.difficulty}-level ${input.mode.replaceAll("_", " ")} interview.`,
         `Candidate discipline: ${input.discipline.name}. Focus: ${input.discipline.interviewFocus.emphasis}.`,
         input.programme
           ? `Target employer context (practice simulation): ${input.programme.organisation.name} — ${input.programme.title}.`
@@ -215,9 +196,6 @@ export async function generateInterviewTurn(input: {
         input.cvText ? `Attached CV excerpt:\n${redactPii(input.cvText).slice(0, 1800)}` : "",
         input.coverLetterText
           ? `Attached Cover Letter excerpt:\n${redactPii(input.coverLetterText).slice(0, 1200)}`
-          : "",
-        input.statementText
-          ? `Submitted Personal Statement excerpt:\n${redactPii(input.statementText).slice(0, 2000)}`
           : "",
       ]
         .filter(Boolean)
@@ -229,15 +207,15 @@ export async function generateInterviewTurn(input: {
         prompt:
           input.history.length === 0
             ? targetClaim
-              ? `Open the interview warmly but rigorously by referencing this specific claim from their ${targetClaim.source}: "${targetClaim.excerpt}". Probe angle: ${targetClaim.probeAngle}`
+              ? `Open the interview warmly but rigorously by referencing this specific claim from their ${targetClaim.source}: "${redactPii(targetClaim.excerpt)}". Probe angle: ${targetClaim.probeAngle}`
               : `Open the interview briefly and ask your first discipline-tailored question for ${input.discipline.name}.`
-            : `Interview transcript so far:\n${transcript}\n\nRespond as ${persona.name} with one sharp follow-up question${targetClaim ? ` (consider probing: "${targetClaim.excerpt}")` : ""}.`,
+            : `Interview transcript so far:\n${transcript}\n\nRespond as the ${persona.role} with one sharp follow-up question${targetClaim ? ` (consider probing: "${redactPii(targetClaim.excerpt)}")` : ""}.`,
       });
 
       if (text && text.trim().length > 10) {
         return {
           reply: text.trim(),
-          personaName: `${persona.name} · ${persona.role}`,
+          personaName: persona.role,
           claimRefId: targetClaim?.id ?? null,
           providerMode: "gateway",
         };
@@ -255,32 +233,36 @@ export async function generateInterviewTurn(input: {
     ? lastCandidate.text.trim().split(/\s+/).length
     : 0;
 
-  let reply = "";
+  const from = targetClaim ? { cv: "Your CV", cover_letter: "Your letter", statement: "Your statement" }[targetClaim.source] : "";
+  const general = [
+    "Tell me about a problem you solved recently. What was the hardest decision?",
+    input.discipline.interviewFocus.sampleAngle || "What are you best at in your field, and how do you know?",
+    "Imagine that plan fails halfway, with the deadline close. How do you find out why, and who do you tell?",
+    "Tell me about feedback that was hard to hear. What did you change?",
+    "Fifty other graduates want this job. What have you done that they may not have?",
+    "What would you want to learn in your first three months here?",
+  ];
+
+  let reply: string;
   if (interviewerTurnsCount === 0) {
-    if (targetClaim) {
-      reply = `Welcome — I've reviewed your attached ${targetClaim.source.replaceAll("_", " ")}. You highlighted: "${targetClaim.excerpt}" — walk me through your exact personal decision there and what constraints you faced.`;
-    } else if (input.programme) {
-      reply = `Welcome to this ${input.programme.organisation.name} practice ${input.mode.replaceAll("_", " ")} interview. Grounded in your ${input.discipline.shortName} background, why does this role fit your trajectory right now, and what specific capability makes you ready for Day 1?`;
-    } else {
-      reply = `Welcome to your ${input.discipline.shortName} ${input.mode.replaceAll("_", " ")} interview. Walk me through a concrete problem you solved recently — what was the hardest decision and how did you measure whether it worked?`;
-    }
-  } else if (lastWords > 0 && lastWords < 18) {
-    reply = `That felt quite brief. In a competitive panel, we need evidence rather than headlines — expand on the exact action YOU took, one trade-off you rejected, and the measurable outcome.`;
-  } else if (targetClaim && interviewerTurnsCount <= 4) {
-    reply = `Let me press further on your ${targetClaim.source.replaceAll("_", " ")} claim: "${targetClaim.excerpt}". ${targetClaim.probeAngle}`;
-  } else if (interviewerTurnsCount === 1) {
-    reply = `Interesting. Now take the other side: ${input.discipline.interviewFocus.sampleAngle}`;
-  } else if (interviewerTurnsCount === 2) {
-    reply = `Suppose your proposed approach failed halfway through execution under tight deadline pressure. How would you diagnose the root cause early and communicate the risk to senior stakeholders?`;
+    reply = targetClaim
+      ? `Thank you for coming in. ${from} says: “${targetClaim.excerpt}”. ${targetClaim.probeAngle}`
+      : input.programme
+        ? `Thank you for coming in. Why ${input.programme.organisation.name}, and what have you done that prepares you for it?`
+        : `Thank you for coming in. ${general[0]}`;
+  } else if (lastWords < 18) {
+    reply = "That was short. What exactly did you do, what did you decide against, and what was the result?";
+  } else if (targetClaim && interviewerTurnsCount < input.claims.length && interviewerTurnsCount % 2 === 0) {
+    reply = `Another line from ${from.toLowerCase().replace("cv", "CV")}: “${targetClaim.excerpt}”. ${targetClaim.probeAngle}`;
   } else if (interviewerTurnsCount === 3 && input.programme?.slug === "kobold-metals-2027-internship") {
-    reply = `Where would you deliberately NOT apply AI or automation on noisy Zambian exploration data — and what human verification step would you insist on before committing drilling spend?`;
+    reply = "Where would you not trust AI with drilling data, and what would you want a person to check before money is spent?";
   } else {
-    reply = `Final challenge from my side: if you had to summarise in two crisp sentences why a ${input.discipline.shortName} hiring panel should shortlist you ahead of 50 other strong graduates, what concrete evidence would you lead with?`;
+    reply = general[interviewerTurnsCount % general.length];
   }
 
   return {
     reply,
-    personaName: `${persona.name} · ${persona.role}`,
+    personaName: persona.role,
     claimRefId: targetClaim?.id ?? null,
     providerMode: "fallback",
   };
@@ -303,11 +285,12 @@ export async function evaluateInterview(input: {
   discipline: DisciplineTrack;
   programme?: Programme | null;
   cvText?: string;
+  allowAi: boolean;
   history: InterviewTurnItem[];
 }): Promise<InterviewEvaluationResult> {
   const candidateTurns = input.history.filter((t) => t.role === "candidate");
 
-  if (isAiGatewayAvailable() && candidateTurns.length > 0) {
+  if (input.allowAi && candidateTurns.length > 0) {
     try {
       const transcript = input.history
         .map((t) => `${t.personaName}: ${t.text}`)
@@ -412,20 +395,20 @@ export async function evaluateInterview(input: {
     .map((t) => `"${t.text.slice(0, 140)}${t.text.length > 140 ? "…" : ""}"`);
 
   const strengths: string[] = [];
-  if (hasOwnership) strengths.push("Clear personal ownership using first-person decision framing.");
-  if (hasMetrics) strengths.push("Grounded responses with concrete numbers and measurable context.");
-  if (hasReasoning) strengths.push("Explained causal logic, trade-offs, or constraints instead of buzzwords.");
+  if (hasOwnership) strengths.push("You said what you did yourself.");
+  if (hasMetrics) strengths.push("You used real numbers.");
+  if (hasReasoning) strengths.push("You gave reasons and trade-offs.");
   if (strengths.length === 0) {
-    strengths.push("Completed the interview session and engaged with structured follow-up prompts.");
+    strengths.push("You finished the interview and answered the follow-up questions.");
   }
 
   const weaknesses: string[] = [];
-  if (!hasMetrics) weaknesses.push("Add specific metrics (%, ZMW, volume, or time saved) to back up your claims.");
-  if (!hasOwnership) weaknesses.push("Clarify your individual decisions rather than relying on generic 'we' statements.");
-  if (!hasAdaptation) weaknesses.push("Explicitly state failure modes, risks, and how you would revise if assumptions break.");
-  if (avgWordsPerTurn < 25) weaknesses.push("Aim for concise 45–90 word STAR responses with Context → Action → Result.");
+  if (!hasMetrics) weaknesses.push("Add a real number, such as a size, a time or an amount in kwacha.");
+  if (!hasOwnership) weaknesses.push("Say what you did yourself, not only what “we” did.");
+  if (!hasAdaptation) weaknesses.push("Say what could go wrong and what you would change.");
+  if (avgWordsPerTurn < 25) weaknesses.push("Say more: the situation, what you did, and the result, in 45 to 90 words.");
   if (weaknesses.length === 0) {
-    weaknesses.push("Continue sharpening edge-case answers against timed panel pressure.");
+    weaknesses.push("Try the same questions aloud with a two-minute timer.");
   }
 
   return {
@@ -439,7 +422,7 @@ export async function evaluateInterview(input: {
     summaryFeedback:
       candidateTurns.length === 0
         ? "No candidate answers were recorded yet. Answer at least 3 turns for a reliable readiness grade."
-        : `Evaluated ${candidateTurns.length} response(s) (~${Math.round(avgWordsPerTurn)} words/turn) using the 5-axis ${input.discipline.shortName} rubric. Re-run with Vercel AI Gateway enabled for deep semantic grading.`,
+        : `This is a simple check of ${candidateTurns.length} answer${candidateTurns.length === 1 ? "" : "s"}, about ${Math.round(avgWordsPerTurn)} words each. It looks for numbers, reasons and what you did yourself. It cannot tell whether an answer is true or good, so ask a person to listen too.`,
   };
 }
 
@@ -449,10 +432,11 @@ export async function generateWritingFeedback(input: {
   content: string;
   programmeTitle: string;
   disciplineName: string;
+  allowAi: boolean;
 }): Promise<{ feedback: string; suggestions: string[]; providerMode: "gateway" | "fallback" }> {
   const words = input.content.trim() ? input.content.trim().split(/\s+/).length : 0;
 
-  if (isAiGatewayAvailable()) {
+  if (input.allowAi) {
     try {
       const { text } = await generateText({
         model: "google/gemini-2.5-flash",
@@ -464,7 +448,7 @@ export async function generateWritingFeedback(input: {
       });
       return {
         feedback: text.trim(),
-        suggestions: ["Tighten your opening thesis sentence.", "Quantify one concrete project result."],
+        suggestions: [],
         providerMode: "gateway",
       };
     } catch {
@@ -479,14 +463,14 @@ export async function generateWritingFeedback(input: {
     suggestions.push("Connect each action explicitly to its outcome and what you learned.");
   }
   if (suggestions.length === 0) {
-    suggestions.push("Strong structure and specificity. Prepare to defend every claim orally in the Interview Centre.");
+    suggestions.push("It has numbers and outcomes. Now ask a person to read it, and practice explaining every claim aloud.");
   }
 
   return {
     feedback:
       input.policy === "feedback_only"
-        ? `Feedback-only check complete (${words} words). No prose was generated or rewritten so your authentic voice stays intact.`
-        : `Coaching review complete (${words} words) tailored for ${input.disciplineName} at ${input.programmeTitle}.`,
+        ? `Quick check of ${words} words. Nothing was written or changed for you.`
+        : `Quick check of ${words} words for ${input.programmeTitle}.`,
     suggestions,
     providerMode: "fallback",
   };

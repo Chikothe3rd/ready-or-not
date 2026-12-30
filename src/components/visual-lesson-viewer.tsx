@@ -1,12 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Lightbulb,
-  XCircle,
-} from "lucide-react";
+import { ArrowRight, Check, CheckCircle2 } from "lucide-react";
+import { QuestionCheck } from "./question-check";
 import type {
   ComparisonVisualPayload,
   FlowVisualPayload,
@@ -24,24 +20,24 @@ function VisualDiagram({ lesson }: { lesson: LearningLesson }) {
       <div className="grid gap-3 md:grid-cols-5">
         {payload.steps.map((step, i) => (
           <div key={step.step} className="relative flex flex-col">
-            <div className="h-full rounded-xl border border-[#E7E5E4] bg-white p-4">
+            <div className="h-full rounded-xl border border-line bg-white p-4">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] font-semibold text-[#C26D2D]">
+                <span className="text-[14px] font-semibold text-brand">
                   {step.step}
                 </span>
-                <span className="rounded bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#475569] border border-[#E7E5E4]">
+                <span className="rounded bg-soft px-1.5 py-0.5 text-[15px] font-medium text-muted border border-line">
                   {step.badge}
                 </span>
               </div>
-              <p className="mt-2.5 text-[13px] font-semibold text-[#0F172A]">
+              <p className="mt-2.5 text-[15px] font-bold text-ink">
                 {step.label}
               </p>
-              <p className="mt-1 text-[12px] leading-relaxed text-[#64748B]">
+              <p className="mt-1 text-[14px] leading-relaxed text-muted">
                 {step.detail}
               </p>
             </div>
             {i < payload.steps.length - 1 && (
-              <ArrowRight className="mx-auto my-1 h-4 w-4 rotate-90 text-[#CBD5E1] md:hidden" />
+              <ArrowRight className="mx-auto my-1 h-4 w-4 rotate-90 text-muted md:hidden" />
             )}
           </div>
         ))}
@@ -53,39 +49,39 @@ function VisualDiagram({ lesson }: { lesson: LearningLesson }) {
     const payload = lesson.visualPayload as ComparisonVisualPayload;
     return (
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-[#E7E5E4] bg-white p-5">
-          <p className="text-[14px] font-semibold text-[#0F172A]">
+        <div className="rounded-xl border border-line bg-white p-5">
+          <p className="text-[14px] font-semibold text-ink">
             {payload.leftTitle}
           </p>
-          <p className="mt-0.5 text-[12px] text-[#64748B]">
+          <p className="mt-0.5 text-[14px] text-muted">
             {payload.leftSubtitle}
           </p>
           <ul className="mt-4 space-y-2">
             {payload.leftPoints.map((pt) => (
               <li
                 key={pt}
-                className="flex items-start gap-2 text-[13px] text-[#475569]"
+                className="flex items-start gap-2 text-[15px] text-muted"
               >
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#94A3B8]" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-muted" />
                 {pt}
               </li>
             ))}
           </ul>
         </div>
-        <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4]/60 p-5">
-          <p className="text-[14px] font-semibold text-[#14532D]">
+        <div className="rounded-xl border border-brand/30 bg-brand-soft p-5">
+          <p className="text-[14px] font-semibold text-brand-dark">
             {payload.rightTitle}
           </p>
-          <p className="mt-0.5 text-[12px] text-[#15803D]">
+          <p className="mt-0.5 text-[14px] text-brand">
             {payload.rightSubtitle}
           </p>
           <ul className="mt-4 space-y-2">
             {payload.rightPoints.map((pt) => (
               <li
                 key={pt}
-                className="flex items-start gap-2 text-[13px] text-[#166534]"
+                className="flex items-start gap-2 text-[15px] text-brand-dark"
               >
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#15803D]" />
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
                 {pt}
               </li>
             ))}
@@ -99,8 +95,8 @@ function VisualDiagram({ lesson }: { lesson: LearningLesson }) {
     const payload = lesson.visualPayload as FormulaVisualPayload;
     return (
       <div className="space-y-4">
-        <div className="rounded-xl bg-[#0F172A] px-5 py-6 text-center text-[#FAF9F6]">
-          <p className="font-mono text-[15px] font-medium tracking-tight sm:text-[17px]">
+        <div className="rounded-xl bg-ink px-5 py-6 text-center text-white">
+          <p className="text-[15px] font-medium tracking-tight sm:text-[17px]">
             {payload.equation}
           </p>
         </div>
@@ -108,18 +104,18 @@ function VisualDiagram({ lesson }: { lesson: LearningLesson }) {
           {payload.parts.map((part) => (
             <div
               key={part.symbol}
-              className="rounded-xl border border-[#E7E5E4] bg-white p-4"
+              className="rounded-xl border border-line bg-white p-4"
             >
-              <p className="font-mono text-[12px] font-semibold text-[#C26D2D]">
+              <p className="text-[14px] font-semibold text-brand">
                 {part.symbol}
               </p>
-              <p className="mt-1 text-[12px] leading-relaxed text-[#475569]">
+              <p className="mt-1 text-[14px] leading-relaxed text-muted">
                 {part.meaning}
               </p>
             </div>
           ))}
         </div>
-        <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-[13px] text-[#92400E]">
+        <div className="rounded-xl bg-soft px-4 py-3 text-[15px] text-ink">
           {payload.example}
         </div>
       </div>
@@ -133,17 +129,17 @@ function VisualDiagram({ lesson }: { lesson: LearningLesson }) {
         {payload.layers.map((layer, idx) => (
           <div
             key={layer.tier}
-            className="flex flex-col gap-1 rounded-xl border border-[#E7E5E4] bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-1 rounded-xl border border-line bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
             style={{
               borderLeftWidth: "4px",
               borderLeftColor:
-                idx === 0 ? "#0F172A" : idx === 1 ? "#C26D2D" : idx === 2 ? "#15803D" : "#64748B",
+                idx === 0 ? "#14201b" : idx === 1 ? "#0f6b3c" : idx === 2 ? "#5c9c78" : "#a9b7af",
             }}
           >
-            <span className="font-mono text-[12px] font-semibold text-[#0F172A]">
+            <span className="text-[14px] font-semibold text-ink">
               {layer.tier}
             </span>
-            <span className="text-[13px] text-[#475569] sm:text-right">
+            <span className="text-[15px] text-muted sm:text-right">
               {layer.detail}
             </span>
           </div>
@@ -158,20 +154,20 @@ function VisualDiagram({ lesson }: { lesson: LearningLesson }) {
       {matrix.cells.map((cell) => (
         <div
           key={cell.title}
-          className="rounded-xl border border-[#E7E5E4] bg-white p-5"
+          className="rounded-xl border border-line bg-white p-5"
         >
           <div className="flex items-start justify-between gap-2">
-            <h4 className="text-[14px] font-semibold text-[#0F172A]">
+            <h4 className="text-[14px] font-semibold text-ink">
               {cell.title}
             </h4>
-            <span className="rounded-full bg-[#FAF9F6] px-2 py-0.5 font-mono text-[10px] font-medium text-[#C26D2D] border border-[#E7E5E4]">
+            <span className="rounded-full bg-soft px-2 py-0.5 text-[15px] font-medium text-brand border border-line">
               {cell.tag}
             </span>
           </div>
-          <p className="mt-1.5 font-mono text-[12px] font-medium text-[#15803D]">
+          <p className="mt-1.5 text-[14px] font-medium text-brand">
             {cell.metric}
           </p>
-          <p className="mt-2 text-[13px] leading-relaxed text-[#475569]">
+          <p className="mt-2 text-[15px] leading-relaxed text-muted">
             {cell.body}
           </p>
         </div>
@@ -180,223 +176,58 @@ function VisualDiagram({ lesson }: { lesson: LearningLesson }) {
   );
 }
 
-export function VisualLessonViewer({
-  lessons,
-  initialProgress,
-}: {
-  lessons: LearningLesson[];
-  initialProgress: LessonProgressMap;
-}) {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [progress, setProgress] = useState<LessonProgressMap>(initialProgress);
-  const [selectedOption, setSelectedOption] = useState<number | null>(null);
-  const [submitted, setSubmitted] = useState(false);
-  const [saving, setSaving] = useState(false);
+export function VisualLessonViewer({ lessons, initialProgress }: { lessons: LearningLesson[]; initialProgress: LessonProgressMap }) {
+  const [done, setDone] = useState(() => new Set(lessons.filter((l) => initialProgress[l.slug]?.completed).map((l) => l.slug)));
+  const [index, setIndex] = useState(() => Math.max(0, lessons.findIndex((l) => !initialProgress[l.slug]?.completed)));
+  const [round, setRound] = useState(0);
+  const [state, setState] = useState<"open" | "right" | "wrong">("open");
+  const [unsaved, setUnsaved] = useState(false);
+  const lesson = lessons[index];
+  if (!lesson) return <p className="text-muted">No lessons here yet.</p>;
 
-  const lesson = lessons[activeIndex];
-  if (!lesson) return null;
-
-  const isCompleted = Boolean(progress[lesson.slug]?.completed);
-  const isCorrect = selectedOption === lesson.quickCheck.correctIndex;
-
-  async function handleCheckSubmit() {
-    if (selectedOption === null) return;
-    setSubmitted(true);
-    setSaving(true);
-    const passed = selectedOption === lesson.quickCheck.correctIndex;
-    try {
-      await fetch("/api/learning/progress", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lessonSlug: lesson.slug,
-          checkPassed: passed,
-        }),
-      });
-      setProgress((prev) => ({
-        ...prev,
-        [lesson.slug]: {
-          completed: true,
-          checkPassed: passed,
-          completedAt: new Date().toISOString(),
-        },
-      }));
-    } finally {
-      setSaving(false);
-    }
+  function open(i: number) {
+    setIndex(i);
+    setState("open");
+    setRound((r) => r + 1);
+    window.scrollTo(0, 0);
   }
 
-  function selectLesson(idx: number) {
-    setActiveIndex(idx);
-    setSelectedOption(null);
-    setSubmitted(false);
+  async function answered(correct: boolean) {
+    setState(correct ? "right" : "wrong");
+    if (correct) setDone((d) => new Set(d).add(lesson.slug));
+    const res = await fetch("/api/learning/progress", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lessonSlug: lesson.slug, checkPassed: correct }),
+    }).catch(() => null);
+    setUnsaved(!res?.ok);
   }
-
-  const completedCount = lessons.filter((l) => progress[l.slug]?.completed).length;
 
   return (
-    <div className="space-y-6">
-      {/* Lesson Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {lessons.map((item, idx) => {
-            const done = Boolean(progress[item.slug]?.completed);
-            const active = idx === activeIndex;
-            return (
-              <button
-                key={item.slug}
-                type="button"
-                onClick={() => selectLesson(idx)}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-medium transition-colors ${
-                  active
-                    ? "bg-[#0F172A] text-[#FAF9F6]"
-                    : "border border-[#E7E5E4] bg-white text-[#475569] hover:border-[#0F172A]/35"
-                }`}
-              >
-                <span className="font-mono text-[11px] opacity-70">
-                  0{idx + 1}
-                </span>
-                <span>{item.title}</span>
-                {done && (
-                  <CheckCircle2
-                    className={`h-3.5 w-3.5 ${
-                      active ? "text-[#4ADE80]" : "text-[#15803D]"
-                    }`}
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-        <span className="font-mono text-[12px] text-[#64748B]">
-          {completedCount}/{lessons.length} completed
-        </span>
-      </div>
-
-      {/* Visual Concept Card */}
-      <article className="card-minimal p-5 sm:p-8">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-[#E7E5E4] bg-[#FAF9F6] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#C26D2D]">
-            {lesson.visualType} diagram
-          </span>
-          {isCompleted && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-medium text-[#15803D]">
-              <CheckCircle2 className="h-3 w-3" />
-              Completed
-            </span>
-          )}
-        </div>
-
-        <h2 className="mt-3 text-2xl font-semibold tracking-[-0.02em] text-[#0F172A]">
-          {lesson.title}
-        </h2>
-        <p className="mt-2 max-w-3xl text-[14px] leading-relaxed text-[#475569]">
-          {lesson.conceptSummary}
-        </p>
-
-        {/* Interactive Visual Canvas */}
-        <div className="mt-6 rounded-2xl border border-[#E7E5E4] bg-[#FAF9F6] p-4 sm:p-6">
-          <VisualDiagram lesson={lesson} />
-        </div>
-
-        {/* Key Takeaways */}
-        <div className="mt-6">
-          <h3 className="flex items-center gap-1.5 text-[13px] font-semibold uppercase tracking-wide text-[#0F172A]">
-            <Lightbulb className="h-4 w-4 text-[#C26D2D]" />
-            Interview-Ready Takeaways
-          </h3>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {lesson.keyTakeaways.map((tip) => (
-              <li
-                key={tip}
-                className="rounded-xl border border-[#E7E5E4] bg-[#FAF9F6] p-3.5 text-[13px] leading-relaxed text-[#334155]"
-              >
-                {tip}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {/* Quick Concept Check */}
-        <div className="mt-8 border-t border-[#E7E5E4] pt-6">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#15803D]">
-            Quick Concept Check
-          </p>
-          <p className="mt-1.5 text-[15px] font-semibold text-[#0F172A]">
-            {lesson.quickCheck.question}
-          </p>
-
-          <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            {lesson.quickCheck.options.map((opt, idx) => {
-              const chosen = selectedOption === idx;
-              const isAnswer = idx === lesson.quickCheck.correctIndex;
-              let style =
-                "border-[#E7E5E4] bg-white text-[#0F172A] hover:border-[#0F172A]/40";
-              if (submitted && isAnswer) {
-                style = "border-[#15803D] bg-[#F0FDF4] text-[#14532D]";
-              } else if (submitted && chosen && !isAnswer) {
-                style = "border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]";
-              } else if (chosen) {
-                style = "border-[#0F172A] bg-[#0F172A] text-white";
-              }
-
-              return (
-                <button
-                  key={opt}
-                  type="button"
-                  disabled={submitted}
-                  onClick={() => setSelectedOption(idx)}
-                  className={`rounded-xl border px-4 py-3 text-left text-[13px] font-medium transition-colors ${style}`}
-                >
-                  {opt}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            {!submitted ? (
-              <button
-                type="button"
-                disabled={selectedOption === null || saving}
-                onClick={handleCheckSubmit}
-                className="btn-primary rounded-xl px-4 py-2 text-[13px] font-medium disabled:opacity-40"
-              >
-                Check answer & mark complete
-              </button>
-            ) : (
-              <div
-                className={`flex w-full items-start gap-2.5 rounded-xl border p-4 text-[13px] ${
-                  isCorrect
-                    ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
-                    : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
-                }`}
-              >
-                {isCorrect ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                ) : (
-                  <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                )}
-                <div>
-                  <p className="font-semibold">
-                    {isCorrect ? "Spot on!" : "Good attempt — review the reasoning:"}
-                  </p>
-                  <p className="mt-0.5">{lesson.quickCheck.explanation}</p>
-                </div>
-              </div>
-            )}
-
-            {submitted && activeIndex < lessons.length - 1 && (
-              <button
-                type="button"
-                onClick={() => selectLesson(activeIndex + 1)}
-                className="btn-copper inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-medium"
-              >
-                Next visual lesson
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+    <div>
+      <nav className="flex flex-wrap gap-2" aria-label="Lessons">
+        {lessons.map((l, i) => (
+          <button key={l.slug} type="button" aria-pressed={i === index} className="choice !w-auto font-semibold" onClick={() => open(i)}>
+            {l.title}
+            {done.has(l.slug) && <Check className="ml-2 inline h-4 w-4 text-brand" aria-label="done" />}
+          </button>
+        ))}
+      </nav>
+      <article className="mt-8">
+        <h2 className="text-[26px] font-bold tracking-tight">{lesson.title}</h2>
+        <p className="mt-2 max-w-2xl text-[17px] leading-relaxed">{lesson.conceptSummary}</p>
+        <div className="mt-6 rounded-xl bg-soft p-3 sm:p-5"><VisualDiagram lesson={lesson} /></div>
+        <h3 className="mt-8 text-[19px] font-bold">Remember</h3>
+        <ul className="mt-2 max-w-2xl list-disc space-y-1.5 pl-5 text-[16px]">{lesson.keyTakeaways.map((t) => <li key={t}>{t}</li>)}</ul>
+        <div className="mt-9 max-w-2xl border-t border-line pt-7">
+          <QuestionCheck
+            key={`${lesson.slug}-${round}`}
+            question={{ id: lesson.slug, prompt: lesson.quickCheck.question, options: lesson.quickCheck.options, correctIndex: lesson.quickCheck.correctIndex, explanation: lesson.quickCheck.explanation }}
+            onAnswered={answered}
+          />
+          {unsaved && <p className="note note-warn mt-3">This wasn’t saved. Check your connection.</p>}
+          {state === "wrong" && <button type="button" className="btn btn-quiet mt-4" onClick={() => { setRound((r) => r + 1); setState("open"); }}>Try the question again</button>}
+          {state === "right" && index < lessons.length - 1 && <button type="button" className="btn btn-main mt-4" onClick={() => open(index + 1)}>Next lesson</button>}
         </div>
       </article>
     </div>

@@ -1,45 +1,27 @@
-import React from "react";
+import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
 import { OpportunitiesExplorer } from "@/components/opportunities-explorer";
-import {
-  getCurrentCandidateProfile,
-  getDisciplineTracks,
-  getProgrammes,
-} from "@/lib/data/repository";
+import { PageHeader } from "@/components/page-header";
+import { getCurrentCandidateProfile, getDisciplineTracks, getProgrammes } from "@/lib/data/repository";
+import { getApplicationPlans } from "@/lib/data/store";
+import { todayInLusaka } from "@/lib/plan";
 
-export default async function OpportunitiesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ discipline?: string; flagship?: string }>;
-}) {
-  const params = await searchParams;
-  const [programmes, tracks, profile] = await Promise.all([
-    getProgrammes(),
-    getDisciplineTracks(),
-    getCurrentCandidateProfile(),
+export const metadata: Metadata = { title: "Graduate jobs in Zambia" };
+
+export default async function OpportunitiesPage({ searchParams }: { searchParams: Promise<{ discipline?: string }> }) {
+  const [params, programmes, tracks, profile, plans] = await Promise.all([
+    searchParams, getProgrammes(), getDisciplineTracks(), getCurrentCandidateProfile(), getApplicationPlans(),
   ]);
-
+  const wanted = params.discipline ?? profile?.primaryDisciplineSlug ?? "all";
   return (
     <AppShell profile={profile}>
-      <div className="mb-8">
-        <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#C26D2D]">
-          Opportunity Intelligence
-        </p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-[-0.03em] text-[#0F172A]">
-          Zambian Graduate Programmes
-        </h1>
-        <p className="mt-2 max-w-2xl text-[14px] text-[#475569]">
-          Explore {programmes.length} employer recruitment blueprints — from banking,
-          development finance, and mining AI to telecoms, audit, energy, and FMCG.
-        </p>
-      </div>
-
+      <PageHeader title="Graduate jobs">Open one to see what it asks for and start your plan.</PageHeader>
       <OpportunitiesExplorer
         programmes={programmes}
         tracks={tracks}
-        initialDiscipline={params.discipline || "all"}
-        initialFlagshipOnly={params.flagship === "true"}
-        candidateDisciplineSlug={profile?.primaryDisciplineSlug}
+        today={todayInLusaka()}
+        planned={plans.map((p) => p.programmeSlug)}
+        initialDiscipline={tracks.some((t) => t.slug === wanted) ? wanted : "all"}
       />
     </AppShell>
   );

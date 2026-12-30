@@ -1,5 +1,7 @@
 # Ready or Not — Product Blueprint & PRD
 
+> This is the original plan. The app has since become simpler, so where the two differ, the [README](../README.md) is right.
+
 > **From graduate to career-ready professional.**  
 > **Version:** 1.2 (Phase 0 & 1 Implementation Sync — 14 Zambia Employers, Visual Concept Learning Lab, CV-Grounded AI Interviews & Minimal Geometric Logo)  
 > **Date:** 2026-12-30  

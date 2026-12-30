@@ -4,6 +4,7 @@ import {
   extractClaimsFromDocuments,
   generateInterviewTurn,
   getPersonasForMode,
+  mayUseAi,
 } from "@/lib/ai/engine";
 import { getDisciplineTracks, getProgrammeBySlug } from "@/lib/data/repository";
 import { getAuthenticatedSupabaseUser } from "@/lib/data/store";
@@ -16,8 +17,7 @@ const CreateSessionSchema = z.object({
   cvText: z.string().max(8000).optional(),
   coverLetterText: z.string().max(6000).optional(),
   statementText: z.string().max(8000).optional(),
-  attachedCvDocId: z.string().optional(),
-  attachedCoverLetterDocId: z.string().optional(),
+  statementSubmitted: z.boolean().default(false),
 });
 
 export async function POST(req: NextRequest) {
@@ -34,6 +34,19 @@ export async function POST(req: NextRequest) {
     ? await getProgrammeBySlug(input.programmeSlug)
     : null;
 
+  // Employers such as KoBold ban AI from shaping the statement, so practice on it
+  // starts only after it has been sent, and no AI model ever sees it.
+  if (
+    input.mode === "statement_defence" &&
+    programme?.aiWritingPolicy === "strictly_prohibited" &&
+    !input.statementSubmitted
+  ) {
+    return NextResponse.json(
+      { error: `${programme.organisation.name} does not allow AI to help with the statement. Submit it first, then practice defending it.` },
+      { status: 403 }
+    );
+  }
+
   const personas = getPersonasForMode(input.mode, programme);
   const claims = extractClaimsFromDocuments({
     cvText: input.cvText,
@@ -41,7 +54,9 @@ export async function POST(req: NextRequest) {
     statementText: input.statementText,
   });
 
+  const auth = await getAuthenticatedSupabaseUser();
   const opening = await generateInterviewTurn({
+    allowAi: mayUseAi({ userId: auth?.user.id, mode: input.mode }),
     mode: input.mode,
     difficulty: input.difficulty,
     discipline,
@@ -49,13 +64,11 @@ export async function POST(req: NextRequest) {
     personas,
     cvText: input.cvText,
     coverLetterText: input.coverLetterText,
-    statementText: input.statementText,
     claims,
     history: [],
   });
 
   let sessionId = `int-${Date.now()}`;
-  const auth = await getAuthenticatedSupabaseUser();
   if (auth) {
     const { data: trackRow } = await auth.supabase
       .from("discipline_tracks")

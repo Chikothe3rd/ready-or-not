@@ -22,23 +22,12 @@ export async function GET() {
     return NextResponse.json({ error: "Owner admin privileges required" }, { status: 403 });
   }
 
-  const [programmes, tracks, audits, attempts, interviews] = await Promise.all([
-    auth.supabase.from("programmes").select("id, slug, title, ai_writing_policy, status, is_flagship").order("is_flagship", { ascending: false }),
-    auth.supabase.from("discipline_tracks").select("id, slug, name, is_active").order("sort_order"),
-    auth.supabase.from("audit_events").select("*").order("created_at", { ascending: false }).limit(25),
-    auth.supabase.from("assessment_attempts").select("id", { count: "exact", head: true }),
-    auth.supabase.from("interview_sessions").select("id", { count: "exact", head: true }),
+  const [programmes, audits] = await Promise.all([
+    auth.supabase.from("programmes").select("id, slug, title, ai_writing_policy, status, organisations(name)").order("is_flagship", { ascending: false }),
+    auth.supabase.from("audit_events").select("id, event_type, entity_type, created_at").order("created_at", { ascending: false }).limit(25),
   ]);
 
-  return NextResponse.json({
-    programmes: programmes.data || [],
-    tracks: tracks.data || [],
-    auditEvents: audits.data || [],
-    stats: {
-      attemptsCount: attempts.count ?? 0,
-      interviewsCount: interviews.count ?? 0,
-    },
-  });
+  return NextResponse.json({ programmes: programmes.data || [], auditEvents: audits.data || [] });
 }
 
 const PolicyUpdateSchema = z.object({

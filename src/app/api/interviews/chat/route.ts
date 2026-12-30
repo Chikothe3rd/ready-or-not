@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   generateInterviewTurn,
   getPersonasForMode,
-  type ExtractedClaim,
+  mayUseAi,
   type InterviewTurnItem,
 } from "@/lib/ai/engine";
 import { getDisciplineTracks, getProgrammeBySlug } from "@/lib/data/repository";
@@ -15,17 +15,27 @@ const ChatSchema = z.object({
   difficulty: z.enum(["foundation", "graduate", "competitive"]).default("graduate"),
   disciplineSlug: z.string(),
   programmeSlug: z.string().optional(),
-  cvText: z.string().optional(),
-  coverLetterText: z.string().optional(),
-  statementText: z.string().optional(),
-  claims: z.array(z.any()).default([]),
+  cvText: z.string().max(8000).optional(),
+  coverLetterText: z.string().max(6000).optional(),
+  claims: z
+    .array(
+      z.object({
+        id: z.string().max(20),
+        excerpt: z.string().max(200),
+        source: z.enum(["cv", "cover_letter", "statement"]),
+        theme: z.enum(["project", "metric", "motivation", "technical", "leadership"]),
+        probeAngle: z.string().max(200),
+      })
+    )
+    .max(6)
+    .default([]),
   history: z.array(
     z.object({
       role: z.enum(["interviewer", "candidate"]),
-      personaName: z.string(),
-      text: z.string(),
+      personaName: z.string().max(80),
+      text: z.string().max(4000),
     })
-  ),
+  ).max(60),
   candidateMessage: z.string().min(1).max(4000),
 });
 
@@ -53,7 +63,9 @@ export async function POST(req: NextRequest) {
     },
   ];
 
+  const auth = await getAuthenticatedSupabaseUser();
   const turn = await generateInterviewTurn({
+    allowAi: mayUseAi({ userId: auth?.user.id, mode: input.mode }),
     mode: input.mode,
     difficulty: input.difficulty,
     discipline,
@@ -61,12 +73,10 @@ export async function POST(req: NextRequest) {
     personas,
     cvText: input.cvText,
     coverLetterText: input.coverLetterText,
-    statementText: input.statementText,
-    claims: input.claims as ExtractedClaim[],
+    claims: input.claims,
     history: updatedHistory,
   });
 
-  const auth = await getAuthenticatedSupabaseUser();
   if (auth && !input.sessionId.startsWith("int-")) {
     const baseIdx = input.history.length;
     await auth.supabase.from("interview_turns").insert([

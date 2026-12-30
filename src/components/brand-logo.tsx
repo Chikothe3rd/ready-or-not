@@ -31,7 +31,7 @@ export function BrandLogo({
       >
         <path
           d="M8 14C8 10.6863 10.6863 8 14 8H28.5V22.5C28.5 25.8137 25.8137 28.5 22.5 28.5H8V14Z"
-          fill="#0F172A"
+          fill="#14201B"
         />
         <path
           d="M35.5 8H50C53.3137 8 56 10.6863 56 14V28.5H41.5C38.1863 28.5 35.5 25.8137 35.5 22.5V8Z"
@@ -39,17 +39,17 @@ export function BrandLogo({
         />
         <path
           d="M8 35.5H22.5C25.8137 35.5 28.5 38.1863 28.5 41.5V56H14C10.6863 56 8 53.3137 8 50V35.5Z"
-          fill="#475569"
+          fill="#8DA097"
         />
         <path
           d="M35.5 41.5C35.5 38.1863 38.1863 35.5 41.5 35.5H56V50C56 53.3137 53.3137 56 50 56H35.5V41.5Z"
-          fill="#15803D"
+          fill="#0F6B3C"
         />
-        <circle cx="32" cy="32" r="5" fill="#FAF9F6" />
-        <circle cx="32" cy="32" r="2.2" fill="#0F172A" />
+        <circle cx="32" cy="32" r="5" fill="#FFFFFF" />
+        <circle cx="32" cy="32" r="2.2" fill="#14201B" />
       </svg>
       {showWordmark && (
-        <span className={`${text} font-semibold tracking-[-0.03em] text-[#0F172A]`}>
+        <span className={`${text} font-semibold tracking-[-0.03em] text-[#14201B]`}>
           Ready<span className="text-[#C26D2D]">.</span>or Not
         </span>
       )}

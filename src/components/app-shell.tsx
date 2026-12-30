@@ -1,187 +1,94 @@
 "use client";
 
-import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import {
-  BookOpen,
-  Briefcase,
-  FileText,
-  Gauge,
-  LayoutDashboard,
-  Menu,
-  ShieldCheck,
-  Target,
-  X,
-} from "lucide-react";
-import { BrandLogo } from "./brand-logo";
+import { usePathname, useRouter } from "next/navigation";
+import { Briefcase, ClipboardList, Dumbbell, LineChart, Sun } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import type { CandidateProfile } from "@/lib/types";
+import { BrandLogo } from "./brand-logo";
 
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/opportunities", label: "Opportunities", icon: Briefcase },
-  { href: "/simulations", label: "Simulations", icon: Target },
-  { href: "/learn", label: "Visual Learn", icon: BookOpen },
-  { href: "/train", label: "Train Hub", icon: Gauge },
-  { href: "/studio", label: "App Studio", icon: FileText },
-  { href: "/readiness", label: "Readiness", icon: ShieldCheck },
+const NAV = [
+  { href: "/dashboard", label: "Today", icon: Sun, also: ["/session", "/start"] },
+  { href: "/opportunities", label: "Jobs", icon: Briefcase, also: [] },
+  { href: "/applications", label: "Applications", icon: ClipboardList, also: ["/studio"] },
+  { href: "/train", label: "Practice", icon: Dumbbell, also: ["/learn", "/simulations"] },
+  { href: "/readiness", label: "Progress", icon: LineChart, also: [] },
 ];
 
-export function AppShell({
-  children,
-  profile,
-}: {
-  children: React.ReactNode;
-  profile?: CandidateProfile | null;
-}) {
+export function AppShell({ children, profile }: { children: React.ReactNode; profile?: CandidateProfile | null }) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const router = useRouter();
+  const signedIn = profile?.authMode === "supabase";
+  const isActive = (item: (typeof NAV)[number]) => [item.href, ...item.also].some((h) => pathname.startsWith(h));
 
-  const items =
-    profile?.role === "admin"
-      ? [...NAV_ITEMS, { href: "/admin", label: "Owner Admin", icon: ShieldCheck }]
-      : NAV_ITEMS;
+  async function signOut() {
+    await createClient()?.auth.signOut();
+    router.push("/");
+    router.refresh();
+  }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#0F172A]">
-      <header className="sticky top-0 z-30 border-b border-[#E7E5E4] bg-[#FAF9F6]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center">
+    <div className="flex min-h-screen flex-col pb-[72px] md:pb-0">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3">
+        Skip to content
+      </a>
+      <header className="sticky top-0 z-30 border-b border-line bg-white">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link href="/" aria-label="Ready or Not, home">
             <BrandLogo size="sm" />
           </Link>
-
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
-            {items.map((item) => {
-              const Icon = item.icon;
-              const active =
-                pathname === item.href ||
-                (item.href !== "/dashboard" && pathname.startsWith(item.href));
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                    active
-                      ? "bg-[#0F172A] text-[#FAF9F6]"
-                      : "text-[#475569] hover:bg-[#E7E5E4]/60 hover:text-[#0F172A]"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="hidden items-center gap-2 md:flex">
-            {profile ? (
+          <nav className="hidden h-full md:flex" aria-label="Main">
+            {NAV.map((item) => (
               <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-2 rounded-full border border-[#E7E5E4] bg-white px-3 py-1.5 text-[12px] font-medium text-[#0F172A] hover:border-[#0F172A]/30"
+                key={item.href}
+                href={item.href}
+                aria-current={isActive(item) ? "page" : undefined}
+                className={`flex items-center border-b-2 px-3.5 text-[15px] font-medium lg:px-4 ${
+                  isActive(item) ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink"
+                }`}
               >
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#C26D2D] text-[10px] font-semibold text-white">
-                  {profile.fullName.slice(0, 1).toUpperCase()}
-                </span>
-                <span className="max-w-[120px] truncate">{profile.fullName}</span>
-                {profile.authMode === "preview" && (
-                  <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#92400E]">
-                    PREVIEW
-                  </span>
-                )}
+                {item.label}
               </Link>
+            ))}
+          </nav>
+          <div className="flex items-center gap-1 text-[14px] font-medium">
+            {profile?.role === "admin" && (
+              <Link href="/admin" className="flex min-h-11 items-center px-2 text-muted hover:text-ink">Admin</Link>
+            )}
+            {signedIn ? (
+              <button type="button" onClick={signOut} className="min-h-11 px-2 text-muted hover:text-ink">Sign out</button>
             ) : (
-              <>
-                <Link
-                  href="/login"
-                  className="rounded-lg px-3 py-1.5 text-[13px] font-medium text-[#475569] hover:text-[#0F172A]"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  href="/signup"
-                  className="btn-primary rounded-lg px-3.5 py-1.5 text-[13px] font-medium"
-                >
-                  Create account
-                </Link>
-              </>
+              <Link href="/signup" className="link flex min-h-11 items-center px-2">Save my progress</Link>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E7E5E4] bg-white md:hidden"
-            aria-label="Toggle navigation"
-          >
-            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-          </button>
         </div>
-
-        {mobileOpen && (
-          <div className="border-t border-[#E7E5E4] bg-white px-4 py-3 md:hidden">
-            <div className="grid grid-cols-2 gap-1.5">
-              {items.map((item) => {
-                const Icon = item.icon;
-                const active =
-                  pathname === item.href ||
-                  (item.href !== "/dashboard" && pathname.startsWith(item.href));
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium ${
-                      active
-                        ? "bg-[#0F172A] text-white"
-                        : "text-[#475569] hover:bg-[#FAF9F6]"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </div>
-            {!profile && (
-              <div className="mt-3 flex gap-2 border-t border-[#E7E5E4] pt-3">
-                <Link
-                  href="/login"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex-1 rounded-lg border border-[#E7E5E4] py-2 text-center text-[13px] font-medium"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  href="/signup"
-                  onClick={() => setMobileOpen(false)}
-                  className="btn-primary flex-1 rounded-lg py-2 text-center text-[13px] font-medium"
-                >
-                  Create account
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
+      <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">{children}</main>
 
-      <footer className="mt-16 border-t border-[#E7E5E4] bg-white/60">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6 text-[12px] text-[#64748B] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2">
-            <BrandLogo size="sm" />
-            <span className="hidden sm:inline">·</span>
-            <span className="hidden sm:inline">
-              From graduate to career-ready professional.
-            </span>
-          </div>
-          <p className="max-w-xl sm:text-right">
-            All company simulations are independent practice experiences modeled on
-            publicly published recruitment information — not official employer assessments
-            or endorsements.
-          </p>
-        </div>
+      <footer className="border-t border-line">
+        <p className="mx-auto max-w-5xl px-4 py-5 text-[13px] leading-relaxed text-muted sm:px-6">
+          Independent practice, based on what employers publish. Not made or approved by any employer listed here.
+        </p>
       </footer>
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Main, phone">
+        {NAV.map((item) => {
+          const Icon = item.icon;
+          const active = isActive(item);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${active ? "text-brand" : "text-muted"}`}
+            >
+              <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.8} aria-hidden />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }
