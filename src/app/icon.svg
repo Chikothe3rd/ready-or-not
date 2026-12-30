@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#FAF9F6"/>
+  <!-- Symmetrical 4-quadrant compass/aperture mark (Windows/Chrome inspired minimalism) -->
+  <path d="M11 15C11 12.7909 12.7909 11 15 11H29V24C29 26.7614 26.7614 29 24 29H11V15Z" fill="#0F172A"/>
+  <path d="M35 11H49C51.2091 11 53 12.7909 53 15V29H40C37.2386 29 35 26.7614 35 24V11Z" fill="#C26D2D"/>
+  <path d="M11 35H24C26.7614 35 29 37.2386 29 40V53H15C12.7909 53 11 51.2091 11 49V35Z" fill="#475569"/>
+  <path d="M35 40C35 37.2386 37.2386 35 40 35H53V49C53 51.2091 51.2091 53 49 53H35V40Z" fill="#15803D"/>
+  <circle cx="32" cy="32" r="5.5" fill="#FAF9F6"/>
+  <circle cx="32" cy="32" r="2.5" fill="#0F172A"/>
+</svg>

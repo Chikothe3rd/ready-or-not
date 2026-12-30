@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+:root {
+  --ink-slate: #0f172a;
+  --ink-muted: #475569;
+  --canvas-ivory: #faf9f6;
+  --surface-white: #ffffff;
+  --border-stone: #e7e5e4;
+  --accent-copper: #c26d2d;
+  --signal-emerald: #15803d;
+  --signal-amber: #b45309;
+  --signal-crimson: #b91c1c;
+}
+
+@theme inline {
+  --color-background: var(--canvas-ivory);
+  --color-foreground: var(--ink-slate);
+  --font-sans: var(--font-plus-jakarta), system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), monospace;
+}
+
+html,
+body {
+  background-color: var(--canvas-ivory);
+  color: var(--ink-slate);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: #c26d2d22;
+  color: #0f172a;
+}
+
+.card-minimal {
+  background: var(--surface-white);
+  border: 1px solid var(--border-stone);
+  border-radius: 16px;
+}
+
+.btn-primary {
+  background-color: #0f172a;
+  color: #faf9f6;
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+
+.btn-primary:hover {
+  background-color: #1e293b;
+}
+
+.btn-copper {
+  background-color: #c26d2d;
+  color: #ffffff;
+  transition: background-color 150ms ease;
+}
+
+.btn-copper:hover {
+  background-color: #a95c22;
+}
