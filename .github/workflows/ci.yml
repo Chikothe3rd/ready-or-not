@@ -23,7 +23,15 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.8.0
-      - run: supabase start -x studio,realtime,edge-runtime,logflare,vector,imgproxy,postgres-meta,supavisor
+      - name: Start the local database
+        # The port is sometimes busy on GitHub's machines, so try up to three times.
+        run: |
+          for try in 1 2 3; do
+            supabase start -x studio,realtime,edge-runtime,logflare,vector,imgproxy,postgres-meta,supavisor && exit 0
+            supabase stop --no-backup || true
+            sleep 5
+          done
+          exit 1
       - name: Point the app at the local database
         run: |
           supabase status -o env > /tmp/supabase.env
