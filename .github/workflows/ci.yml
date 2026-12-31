@@ -22,7 +22,7 @@ jobs:
       # A real sign-in service and database that exist only for this run.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
       - run: supabase start -x studio,realtime,edge-runtime,logflare,vector,imgproxy,postgres-meta,supavisor
       - name: Point the app at the local database
         run: |
