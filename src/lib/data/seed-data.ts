@@ -328,11 +328,11 @@ export const SEED_LEARNING_MODULES: LearningModule[] = [
           question:
             "What is the main downside of adding 12 indexes to a write-heavy table?",
           options: [
-            "SELECT queries become slower",
-            "Every INSERT / UPDATE must update those index structures",
-            "Primary keys stop working",
-            "Rows are automatically deleted",
-          ],
+          "Every SELECT has to read all 12 indexes first",
+          "Every INSERT and UPDATE has to change them too",
+          "The primary key no longer has to be unique",
+          "Old rows are removed to make space for them",
+        ],
           correctIndex: 1,
           explanation:
             "Indexes speed up reads but add maintenance overhead to every write operation and consume extra storage.",
@@ -591,11 +591,11 @@ export const SEED_LEARNING_MODULES: LearningModule[] = [
           question:
             "Updating next quarter's risk mitigation plan before deadlines hit sits in which quadrant?",
           options: [
-            "Do First",
-            "Schedule (High Leverage)",
-            "Delegate",
-            "Eliminate",
-          ],
+          "Do first",
+          "Schedule",
+          "Delegate",
+          "Eliminate",
+        ],
           correctIndex: 1,
           explanation:
             "Important strategic prevention that is not yet an emergency belongs in Schedule.",
@@ -665,11 +665,11 @@ export const SEED_LEARNING_MODULES: LearningModule[] = [
           question:
             "High ad clicks but very few completed signups indicates a bottleneck mainly at:",
           options: [
-            "Awareness",
-            "Conversion / Onboarding",
-            "Advocacy",
-            "Media buying CPM",
-          ],
+          "Awareness",
+          "Conversion",
+          "Retention",
+          "Referral",
+        ],
           correctIndex: 1,
           explanation:
             "Clicks prove Awareness/Interest works; drop-off during signup signals friction at Conversion.",
@@ -780,11 +780,11 @@ export const SEED_LEARNING_MODULES: LearningModule[] = [
           question:
             "Why do central banks sometimes raise policy rates during high inflation?",
           options: [
-            "To make consumer borrowing cheaper",
-            "To cool excess demand and anchor inflation expectations",
-            "To eliminate all taxes",
-            "To remove exchange rates",
-          ],
+          "To make loans cheaper so that businesses can grow",
+          "To slow demand and keep expected inflation in check",
+          "To raise more tax from banks and their customers",
+          "To fix the exchange rate at a level they choose",
+        ],
           correctIndex: 1,
           explanation:
             "Higher rates raise the cost of credit and encourage saving, moderating demand pressures.",
@@ -882,11 +882,11 @@ export const SEED_LEARNING_MODULES: LearningModule[] = [
           question:
             "Where does Net Income flow to link performance with actual liquidity?",
           options: [
-            "Directly into Inventory",
-            "Operating Activities on the Cash Flow Statement",
-            "Share capital only",
-            "It stays isolated",
-          ],
+          "The investing section of the cash flow statement",
+          "The operating section of the cash flow statement",
+          "The inventory line on the balance sheet",
+          "The share capital line on the balance sheet",
+        ],
           correctIndex: 1,
           explanation:
             "The indirect Cash Flow Statement starts from Net Income and adjusts for non-cash items and working capital.",
@@ -1006,11 +1006,11 @@ export const SEED_LEARNING_MODULES: LearningModule[] = [
           question:
             "Why must geological domain experts review AI-ranked exploration targets before drilling?",
           options: [
-            "Because models always need larger fonts",
-            "To test physical plausibility, spatial bias & data quality limits",
-            "To avoid collecting new assays",
-            "Because statistics never work underground",
-          ],
+          "To make sure that the highest score is always drilled first",
+          "To check that targets make geological sense and data is sound",
+          "To raise the model’s scores for the areas that they prefer",
+          "To replace the model’s ranking with one that uses no data",
+        ],
           correctIndex: 1,
           explanation:
             "Models can overfit historical sampling bias; geological scrutiny prevents costly dry holes.",
@@ -1049,11 +1049,11 @@ export const SEED_LEARNING_MODULES: LearningModule[] = [
           question:
             "Why can random train/test splits mislead on geological drill-hole data?",
           options: [
-            "Nearby holes are spatially correlated, leaking answers into the test set",
-            "Random splits erase all rows",
-            "Test sets become faster to read",
-            "Algorithms dislike maps",
-          ],
+          "Nearby holes are alike, so answers leak into the test set",
+          "Deep holes are longer, so they are counted more than once",
+          "Assays are in percent, so a random split changes the units",
+          "Test sets are smaller, so their results are always lower",
+        ],
           correctIndex: 0,
           explanation:
             "Spatial autocorrelation lets a model appear accurate by interpolating adjacent holes rather than generalising to new regions.",

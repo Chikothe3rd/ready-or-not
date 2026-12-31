@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { finishSetup, KOBOLD, setUp } from "./helpers";
+import { answerInterview, finishSetup, KOBOLD, setUp } from "./helpers";
 
 // These need a local Supabase, which GitHub Actions starts for each run. Every address and password is made up.
 const MAIL = process.env.MAIL_URL;
@@ -60,7 +60,7 @@ test("a guest's work moves into the new account and follows it to another device
   await expect(other.getByRole("heading", { name: "Hello, Mwila" })).toBeVisible();
   await expect(other.getByText("Documents: 1 of 5")).toBeVisible();
   await other.goto("/readiness");
-  await expect(other.getByText("0 lessons, 1 cards known")).toBeVisible();
+  await expect(other.getByText("0 lessons, 1 card known")).toBeVisible();
 });
 
 test("a new account without guest work is taken through setup once", async ({ page }) => {
@@ -118,9 +118,7 @@ test("results, documents and drafts are saved to the account, and private to it"
 
   await page.goto("/train/interviews");
   await page.getByRole("button", { name: "Start the interview" }).click();
-  await page.getByLabel("Your answer").fill("I built it because 200 patients queued each week. I chose text messages over an app, since the risk was people without data, and we halved the wait.");
-  await page.getByRole("button", { name: "Send answer" }).click();
-  await expect(page.getByText("One moment…")).toBeHidden();
+  await answerInterview(page, 3);
   await page.getByRole("button", { name: "Finish" }).click();
   await expect(page.getByRole("heading", { name: "Work on this next" })).toBeVisible();
 
@@ -134,7 +132,7 @@ test("results, documents and drafts are saved to the account, and private to it"
   await other.goto("/train/interviews");
   await expect(other.getByLabel("Your CV (optional)")).toHaveValue(/clinic booking app/);
   await other.goto("/readiness");
-  await expect(other.getByText("Last 1 interviews")).toBeVisible();
+  await expect(other.getByText("1 recent interview")).toBeVisible();
 
   const stranger = await (await browser.newContext()).newPage();
   await signUp(stranger, address(), "Someone Else");

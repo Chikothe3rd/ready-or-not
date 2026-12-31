@@ -3,7 +3,7 @@ import { isSupabaseConfigured, PREVIEW_PROGRESS_COOKIE } from "@/lib/supabase/co
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getAssessmentBankBySlug } from "@/lib/data/assessment-banks";
 import { getDisciplineTracks, getLearningProgress, getProgrammes } from "@/lib/data/repository";
-import { stageResults, type JourneyEvidence, type StageStatus } from "@/lib/journey";
+import { REQUIREMENT_DOCS, stageResults, type JourneyEvidence, type StageStatus } from "@/lib/journey";
 import { calculateReadiness, type Readiness } from "@/lib/readiness";
 import type { PracticeKind, PracticeMap, PracticeResult } from "@/lib/practice/types";
 
@@ -343,15 +343,17 @@ export async function hasGuestData(): Promise<boolean> {
 }
 
 export async function getReadiness(): Promise<Readiness> {
-  const [docs, attempts, interviews, progress, practice] = await Promise.all([
+  const [docs, plans, attempts, interviews, progress, practice] = await Promise.all([
     getCandidateDocumentsSummary(),
+    getApplicationPlans(),
     getCandidateAttemptsSummary(),
     getCandidateInterviewsSummary(),
     getLearningProgress(),
     getPracticeMap(),
   ]);
   return calculateReadiness({
-    documentTypes: docs.map((d) => d.documentType),
+    // Ticking a paper in a plan counts too. Nobody has to upload it here.
+    documentTypes: [...docs.map((d) => d.documentType), ...plans.flatMap((p) => p.ticked.flatMap((c) => REQUIREMENT_DOCS[c] ?? []))],
     attempts,
     interviews,
     lessonsDone: Object.values(progress).filter((p) => p.completed).length,

@@ -63,7 +63,7 @@ For accounts, copy `.env.example` to `.env.local`, add your Supabase address and
 
 Every push runs both sets on GitHub:
 
-- **Logic** (33 tests): marking, dates, plans, progress, AI limits, and that every question has a valid answer.
+- **Logic** (37 tests): marking, dates, plans, progress, AI limits, and that every question has a valid answer.
 - **Browser** (23 tests, `tests/browser/`): setup, the daily session, timed tests, interviews and applications. They create accounts on a local Supabase that exists only for that run, reset a password by email, and check that one person cannot see another's documents. Every page is also checked on a 360 px phone and for accessibility.
 
 The account tests are skipped on your computer unless you run `npx supabase start`, build with its address and key, and set `MAIL_URL=http://127.0.0.1:54324`.

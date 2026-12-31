@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { KOBOLD, mockSpeech, setUp } from "./helpers";
+import { answerInterview, KOBOLD, mockSpeech, setUp } from "./helpers";
 
 test("the daily session runs from start to finish and is remembered", async ({ page }) => {
   await setUp(page);
@@ -73,12 +73,9 @@ test("a mock interview asks about the CV and can be marked", async ({ page }) =>
   await page.getByLabel("Your CV (optional)").fill("Built a stock system for a pharmacy in Kitwe and trained the staff who use it.");
   await page.getByRole("button", { name: "Start the interview" }).click();
   await expect(page.getByText("Built a stock system for a pharmacy")).toBeVisible();
-  for (let i = 0; i < 2; i++) {
-    await page.getByLabel("Your answer").fill("I built it because 40 orders went missing each week. I chose a simple database over a bigger one, since the risk was losing records, and we cut the losses to two.");
-    await page.getByRole("button", { name: "Send answer" }).click();
-    await expect(page.getByText(`${i + 1} of 5 answers`)).toBeVisible();
-    await expect(page.getByText("One moment…")).toBeHidden();
-  }
+  await answerInterview(page, 2);
+  await expect(page.getByRole("button", { name: "Finish" })).toBeDisabled();
+  await answerInterview(page, 1, 2);
   await page.getByRole("button", { name: "Finish" }).click();
   await expect(page.getByRole("heading", { name: "Work on this next" })).toBeVisible();
 });

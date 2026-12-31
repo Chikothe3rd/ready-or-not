@@ -31,6 +31,17 @@ const CORE_DOCS = ["cv", "transcript", "degree_certificate", "nrc_national_id"];
 /** Below this much coverage a band would be guesswork. */
 export const MIN_COVERAGE = 55;
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+const FIRST_STEP: Record<string, string> = {
+  application: "Get your documents ready",
+  aptitude: "Take your first aptitude test",
+  psychometric: "Take a workplace judgement test",
+  technical: "Practice for your field",
+  interview: "Answer a question aloud",
+  learning: "Open a short lesson",
+};
+
 const avg = (v: number[]) => (v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null);
 
 /** The latest try at each test counts, so practising again can only help you improve. */
@@ -71,9 +82,9 @@ export function calculateReadiness(input: ReadinessInput): Readiness {
     { key: "application", label: "Documents", weight: 15, score: docs ? Math.round((docs / CORE_DOCS.length) * 100) : null, basis: `${docs} of ${CORE_DOCS.length} core documents`, href: "/studio", cta: "Add documents" },
     { key: "aptitude", label: "Aptitude tests", weight: 20, score: avg(tests(["aptitude"])), basis: "Your latest try at each test", href: "/train/aptitude", cta: "Take a test" },
     { key: "psychometric", label: "Workplace judgement", weight: 15, score: avg(tests(["psychometric_sjt"])), basis: "Your latest try at each test", href: "/train/psychometric", cta: "Take a test" },
-    { key: "technical", label: "Technical", weight: 20, score: avg(technical), basis: `Tests, plus ${solved} Python tasks solved`, href: "/train/technical", cta: "Practice" },
-    { key: "interview", label: "Interviews", weight: 20, score: avg(recent), basis: `Last ${Math.min(3, input.interviews.length)} interviews, plus ${spoken.length} spoken answers`, href: "/train/speaking", cta: "Answer aloud" },
-    { key: "learning", label: "Learning", weight: 10, score: input.lessonsDone || known ? avg(learnParts) : null, basis: `${input.lessonsDone} lessons, ${known} cards known`, href: "/learn", cta: "Open a lesson" },
+    { key: "technical", label: "Technical", weight: 20, score: avg(technical), basis: `Tests, plus ${plural(solved, "Python task")} solved`, href: "/train/technical", cta: "Practice" },
+    { key: "interview", label: "Interviews", weight: 20, score: avg(recent), basis: `${plural(Math.min(3, input.interviews.length), "recent interview")}, plus ${plural(spoken.length, "spoken answer")}`, href: "/train/speaking", cta: "Answer aloud" },
+    { key: "learning", label: "Learning", weight: 10, score: input.lessonsDone || known ? avg(learnParts) : null, basis: `${plural(input.lessonsDone, "lesson")}, ${plural(known, "card")} known`, href: "/learn", cta: "Open a lesson" },
   ];
 
   const done = pillars.filter((p) => p.score !== null);
@@ -92,7 +103,7 @@ export function calculateReadiness(input: ReadinessInput): Readiness {
     .sort((a, b) => (a.score ?? -1) - (b.score ?? -1) || b.weight - a.weight)
     .slice(0, 3)
     .map((p) => ({
-      title: p.score === null ? `Start ${p.label.toLowerCase()}` : `Raise ${p.label.toLowerCase()} from ${p.score}% to 75%`,
+      title: p.score === null ? FIRST_STEP[p.key] : `Raise ${p.label.toLowerCase()} from ${p.score}% to 75%`,
       href: p.href,
       cta: p.cta,
     }));

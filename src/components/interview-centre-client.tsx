@@ -175,8 +175,8 @@ export function InterviewCentreClient({ tracks, programmes, vaultDocs, initialMo
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-5 flex items-center justify-between gap-3">
-        <p className="text-[15px] text-muted">{answers < GOAL ? `${answers} of ${GOAL} answers` : "Good length. Finish when you’re ready."}</p>
-        <button type="button" className={`btn ${answers >= GOAL ? "btn-main" : "btn-quiet"}`} disabled={busy || !answers} onClick={finish}>Finish</button>
+        <p className="text-[15px] text-muted">{answers < GOAL ? `${answers} of ${GOAL} answers${answers < 3 ? ". You can finish after three." : ""}` : "Good length. Finish when you’re ready."}</p>
+        <button type="button" className={`btn ${answers >= GOAL ? "btn-main" : "btn-quiet"}`} disabled={busy || answers < 3} onClick={finish}>Finish</button>
       </div>
       <ol className="space-y-5" aria-live="polite">
         {turns.map((t, i) => (

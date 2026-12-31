@@ -55,6 +55,16 @@ describe("content", () => {
       if (q.options) expect(new Set(q.options).size).toBe(q.options.length);
     }
   });
+  it("does not give the answer away by its length", () => {
+    const questions = [
+      ...ASSESSMENT_BANKS.flatMap((b) => b.items).filter((q) => q.itemType === "mcq").map((q) => ({ options: q.options!, correct: q.correctIndex! })),
+      ...SEED_LEARNING_MODULES.flatMap((m) => m.lessons).map((l) => ({ options: l.quickCheck.options, correct: l.quickCheck.correctIndex })),
+    ];
+    for (const { options, correct } of questions) {
+      const longestWrong = Math.max(...options.filter((_, i) => i !== correct).map((o) => o.length));
+      if (options[correct].length > 12) expect(options[correct].length, options[correct]).toBeLessThanOrEqual(longestWrong * 1.4);
+    }
+  });
   it("uses each practice id once", () => {
     for (const ids of [SPEAKING_SETS.flatMap((s) => s.questions.map((q) => q.id)), DECKS.flatMap((d) => d.cards.map((c) => c.id)), CODING_TASKS.map((t) => t.id)]) {
       expect(new Set(ids).size).toBe(ids.length);
@@ -103,6 +113,28 @@ describe("AI limits", () => {
     const result = await evaluateInterview({ ...base, history: [{ role: "candidate", personaName: "You", text: "I built a tool because 40 users waited 3 hours." }] });
     expect(result.evaluatorMode).toBe("fallback");
     expect(result.overallScore).toBeGreaterThan(0);
+  });
+});
+
+describe("marking an interview without AI", () => {
+  const mark = (texts: string[]) =>
+    evaluateInterview({ mode: "screening", discipline: SEED_DISCIPLINE_TRACKS[2], allowAi: false, history: texts.map((text) => ({ role: "candidate" as const, personaName: "You", text })) });
+  const good = "I built a stock system because 40 items went missing each month, and I checked it against the paper book for three weeks before anyone relied on it. If it had failed, I would have gone back to paper.";
+  const other = "I chose text messages instead of an app, since half of the patients had no data. The risk was cost, so I sent one message for each visit and the wait fell from 3 hours to 1.";
+  const third = "I made a mistake with the first import and lost two days of records. I told my supervisor that morning because she needed them, and I now test on a copy first.";
+  it("gives nothing for empty talk", async () => {
+    expect((await mark(["ok", "yes", "fine"])).overallScore).toBe(0);
+    expect((await mark(Array.from({ length: 3 }, (_, i) => `Teamwork is very important and we always work hard together in every situation at work number ${"x".repeat(i + 1)}`))).overallScore).toBeLessThan(35);
+  });
+  it("does not let one good answer carry the rest, or count a repeat twice", async () => {
+    const full = (await mark([good, other, third])).overallScore;
+    expect(full).toBeGreaterThanOrEqual(85);
+    expect((await mark([good, "ok", "yes"])).overallScore).toBeLessThan(55);
+    expect((await mark([good, good, good])).overallScore).toBeLessThan(55);
+  });
+  it("does not ask for what the answers already have", async () => {
+    const result = await mark([good, other, third]);
+    expect(result.weaknesses.join(" ")).not.toMatch(/numbers|yourself/);
   });
 });
 

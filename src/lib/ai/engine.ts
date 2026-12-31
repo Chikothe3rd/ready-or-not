@@ -42,6 +42,11 @@ export function isAiGatewayAvailable(): boolean {
   );
 }
 
+/** Visible in the Vercel logs. The person still gets the version without AI. */
+function logAiFailure(error: unknown) {
+  console.error("AI call failed, using the fixed rules:", error instanceof Error ? `${error.name}: ${error.message.slice(0, 300)}` : "unknown");
+}
+
 const recentCalls = new Map<string, number[]>();
 const AI_CALLS_PER_HOUR = 60;
 
@@ -70,6 +75,9 @@ export interface Persona {
   role: string;
   focus: string;
 }
+
+/** Fewer answers than this say too little to be marked. */
+export const MIN_ANSWERS = 3;
 
 export function getPersonasForMode(mode: string, programme?: Programme | null): Persona[] {
   if (mode === "panel") {
@@ -220,8 +228,8 @@ export async function generateInterviewTurn(input: {
           providerMode: "gateway",
         };
       }
-    } catch {
-      // Gracefully drop into deterministic fallback
+    } catch (error) {
+      logAiFailure(error);
     }
   }
 
@@ -330,57 +338,42 @@ export async function evaluateInterview(input: {
         weaknesses: output.weaknesses,
         summaryFeedback: output.summaryFeedback,
       };
-    } catch {
+    } catch (error) {
+      logAiFailure(error);
       // Drop to deterministic fallback
     }
   }
 
-  // Deterministic Anchored Rubric Scorer
-  const allText = candidateTurns.map((t) => t.text).join(" ");
-  const words = allText.trim() ? allText.trim().split(/\s+/).length : 0;
-  const avgWordsPerTurn =
-    candidateTurns.length > 0 ? words / candidateTurns.length : 0;
-  const hasOwnership = /\b(i built|i led|i decided|i designed|i analyzed|i analysed|my role|i owned|i chose)\b/i.test(allText);
-  const hasMetrics = /\d+%|\bZMW\b|\b\d+\s?(users|customers|hours|days|units|rows|million|k)\b/i.test(allText);
-  const hasReasoning = /\b(because|therefore|trade-off|tradeoff|however|risk|alternative|constraint|instead|data)\b/i.test(allText);
-  const hasAdaptation = /\b(if|would|re-check|revise|learn|mistake|monitor|mitigate|fallback|verify)\b/i.test(allText);
-  const compMatches = input.discipline.competencies.filter((c) =>
-    allText.toLowerCase().includes(c.split(" ")[0].toLowerCase())
-  ).length;
-
-  const authenticityOwnership = Math.min(
-    4,
-    (candidateTurns.length > 0 ? 1.5 : 0) + (hasOwnership ? 1.5 : 0.4) + (hasMetrics ? 1 : 0.2)
-  );
-  const firstPrinciplesReasoning = Math.min(
-    4,
-    (candidateTurns.length > 0 ? 1.2 : 0) + (hasReasoning ? 2 : 0.5) + (avgWordsPerTurn >= 35 ? 0.8 : 0.2)
-  );
-  const technicalAccuracy = Math.min(
-    4,
-    (candidateTurns.length > 0 ? 1.4 : 0) + Math.min(1.6, compMatches * 0.7) + (hasMetrics ? 1 : 0.2)
-  );
-  const adaptabilityUnderPushback = Math.min(
-    4,
-    (candidateTurns.length >= 2 ? 1.5 : 0.8) + (hasAdaptation ? 1.8 : 0.4) + (candidateTurns.length >= 4 ? 0.7 : 0.2)
-  );
-  const communicationClarity = Math.min(
-    4,
-    avgWordsPerTurn >= 28 && avgWordsPerTurn <= 140
-      ? 3.4
-      : avgWordsPerTurn >= 15
-        ? 2.4
-        : candidateTurns.length > 0
-          ? 1.5
-          : 0
-  );
+  // Without AI: look at each answer for a few signs. Nothing is given for just taking part,
+  // and one good answer cannot carry the others.
+  const answers = candidateTurns.map((t) => t.text);
+  const seen = new Set<string>();
+  const signs = answers.map((text) => {
+    const key = text.toLowerCase().replace(/\W+/g, " ").trim();
+    const repeated = seen.has(key);
+    seen.add(key);
+    const words = text.trim().split(/\s+/).filter(Boolean).length;
+    const counts = !repeated && words >= 8;
+    return {
+      own: counts && /\bI (?!think|feel|guess|am|was|would|want|like|hope|believe|have|had|know|don)\w+/i.test(text),
+      reason: counts && /\b(because|since|so that|therefore|however|instead|trade-?off|risk|constraint|alternative|rather than)\b/i.test(text),
+      number: counts && /\d|\b(two|three|four|five|six|seven|eight|nine|ten|twelve|twenty|fifty|hundred|thousand|million|half)\b/i.test(text),
+      change: counts && /\b(if|risk|mistake|wrong|failed|learn(?:ed|t)?|next time|instead|checked|would have|differently)\b/i.test(text),
+      length: repeated ? 0 : words >= 30 && words <= 160 ? 1 : words >= 15 && words <= 220 ? 0.5 : 0,
+    };
+  });
+  const n = Math.max(1, answers.length);
+  /** Full marks when enough of the answers show the sign. */
+  const axis = (hits: number, enough: number) => Number((4 * Math.min(1, hits / n / enough)).toFixed(1));
+  const count = (k: "own" | "reason" | "number" | "change") => signs.filter((x) => x[k]).length;
+  const avgWordsPerTurn = answers.join(" ").trim().split(/\s+/).filter(Boolean).length / n;
 
   const axisScores = {
-    authenticityOwnership: Number(authenticityOwnership.toFixed(1)),
-    firstPrinciplesReasoning: Number(firstPrinciplesReasoning.toFixed(1)),
-    technicalAccuracy: Number(technicalAccuracy.toFixed(1)),
-    adaptabilityUnderPushback: Number(adaptabilityUnderPushback.toFixed(1)),
-    communicationClarity: Number(communicationClarity.toFixed(1)),
+    authenticityOwnership: axis(count("own"), 0.8),
+    firstPrinciplesReasoning: axis(count("reason"), 0.8),
+    technicalAccuracy: axis(count("number"), 0.6),
+    adaptabilityUnderPushback: axis(count("change"), 0.6),
+    communicationClarity: axis(signs.reduce((t, x) => t + x.length, 0), 1),
   };
 
   const total =
@@ -395,21 +388,15 @@ export async function evaluateInterview(input: {
     .map((t) => `"${t.text.slice(0, 140)}${t.text.length > 140 ? "…" : ""}"`);
 
   const strengths: string[] = [];
-  if (hasOwnership) strengths.push("You said what you did yourself.");
-  if (hasMetrics) strengths.push("You used real numbers.");
-  if (hasReasoning) strengths.push("You gave reasons and trade-offs.");
-  if (strengths.length === 0) {
-    strengths.push("You finished the interview and answered the follow-up questions.");
-  }
-
   const weaknesses: string[] = [];
-  if (!hasMetrics) weaknesses.push("Add a real number, such as a size, a time or an amount in kwacha.");
-  if (!hasOwnership) weaknesses.push("Say what you did yourself, not only what “we” did.");
-  if (!hasAdaptation) weaknesses.push("Say what could go wrong and what you would change.");
-  if (avgWordsPerTurn < 25) weaknesses.push("Say more: the situation, what you did, and the result, in 45 to 90 words.");
-  if (weaknesses.length === 0) {
-    weaknesses.push("Try the same questions aloud with a two-minute timer.");
-  }
+  const judge = (score: number, good: string, fix: string) => (score >= 3 ? strengths.push(good) : weaknesses.push(fix));
+  judge(axisScores.authenticityOwnership, "You said what you did yourself.", "Say what you did yourself, not only what “we” did.");
+  judge(axisScores.firstPrinciplesReasoning, "You gave reasons for your choices.", "Say why you chose it, and what you decided against.");
+  judge(axisScores.technicalAccuracy, "You used real numbers.", "Add real numbers to more answers: a size, a time or an amount in kwacha.");
+  judge(axisScores.adaptabilityUnderPushback, "You said what went wrong or could.", "Say what could go wrong, and what you would do differently.");
+  judge(axisScores.communicationClarity, "Your answers were a good length.", avgWordsPerTurn > 160 ? "Shorten your answers to about two minutes each." : "Say more: the situation, what you did, and the result, in 45 to 90 words.");
+  if (!strengths.length) strengths.push("You finished the interview.");
+  if (!weaknesses.length) weaknesses.push("Try the same questions aloud, with a two-minute timer.");
 
   return {
     overallScore: Math.round((total / 20) * 100),
@@ -420,9 +407,7 @@ export async function evaluateInterview(input: {
     strengths,
     weaknesses,
     summaryFeedback:
-      candidateTurns.length === 0
-        ? "No candidate answers were recorded yet. Answer at least 3 turns for a reliable readiness grade."
-        : `This is a simple check of ${candidateTurns.length} answer${candidateTurns.length === 1 ? "" : "s"}, about ${Math.round(avgWordsPerTurn)} words each. It looks for numbers, reasons and what you did yourself. It cannot tell whether an answer is true or good, so ask a person to listen too.`,
+      `This is a simple check of ${candidateTurns.length} answers, about ${Math.round(avgWordsPerTurn)} words each. It looks for numbers, reasons and what you did yourself. It cannot tell whether an answer is true or good, so ask a person to listen too.`,
   };
 }
 
@@ -451,7 +436,8 @@ export async function generateWritingFeedback(input: {
         suggestions: [],
         providerMode: "gateway",
       };
-    } catch {
+    } catch (error) {
+      logAiFailure(error);
       // Fallback below
     }
   }

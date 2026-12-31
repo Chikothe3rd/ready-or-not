@@ -34,6 +34,9 @@ test("a new visitor is set up in five steps and told where to start", async ({ p
   await page.getByRole("button", { name: "Go to Today" }).click();
   await expect(page.getByRole("heading", { name: "Hello, Mwila" })).toBeVisible();
   await expect(page.getByText("Documents: 1 of 4")).toBeVisible();
+
+  await page.goto("/readiness");
+  await expect(page.getByText("1 of 4 core documents")).toBeVisible();
 });
 
 test("someone without a job skips the papers and can change the setup later", async ({ page }) => {

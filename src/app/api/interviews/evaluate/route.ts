@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { evaluateInterview, mayUseAi } from "@/lib/ai/engine";
+import { evaluateInterview, mayUseAi, MIN_ANSWERS } from "@/lib/ai/engine";
 import { getDisciplineTracks, getProgrammeBySlug } from "@/lib/data/repository";
 import {
   getAuthenticatedSupabaseUser,
@@ -40,8 +40,8 @@ export async function POST(req: NextRequest) {
     ? await getProgrammeBySlug(input.programmeSlug)
     : null;
 
-  if (!input.history.some((t) => t.role === "candidate")) {
-    return NextResponse.json({ error: "Answer at least one question first." }, { status: 400 });
+  if (input.history.filter((t) => t.role === "candidate").length < MIN_ANSWERS) {
+    return NextResponse.json({ error: `Answer at least ${MIN_ANSWERS} questions first.` }, { status: 400 });
   }
 
   const auth = await getAuthenticatedSupabaseUser();
