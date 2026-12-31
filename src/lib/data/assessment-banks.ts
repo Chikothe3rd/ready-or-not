@@ -152,8 +152,8 @@ export const ASSESSMENT_BANKS: AssessmentBankDef[] = [
           "Passage: 'All graduate trainees must complete compliance training within 30 days. Mwila passed compliance training on day 18.'",
         prompt: "Based strictly on the passage, which statement MUST be true?",
         options: [
-          "Mwila is a graduate trainee because she finished on time.",
-          "If Mwila is a graduate trainee, she met the 30-day limit.",
+          "Mwila is a graduate trainee, since only trainees take the course.",
+          "If Mwila is a graduate trainee, the 30-day limit was met.",
           "Mwila was the first of the new trainees to finish.",
           "Every trainee needs about 18 days to finish the course.",
         ],
