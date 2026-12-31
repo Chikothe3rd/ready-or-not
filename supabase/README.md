@@ -22,6 +22,10 @@ Set these in `.env.local` and in Vercel:
 
 In Supabase, under Authentication, URL Configuration, set the Site URL to the address of the site and allow `https://your-site/auth/callback**`. Without this, the links in confirmation and password emails go to the wrong place.
 
+## Email
+
+Supabase's own email service only writes to members of your Supabase team, two messages an hour. Before anyone else can sign up, connect an email provider under Authentication, Emails, SMTP Settings. [How to do it](https://supabase.com/docs/guides/auth/auth-smtp).
+
 ## Make yourself the admin
 
 Sign up in the app, then run this in the SQL editor (it needs 005):

@@ -22,11 +22,12 @@ function Field({ id, label, ...input }: { id: string; label: string } & React.In
   return <div><label className="label" htmlFor={id}>{label}</label><input id={id} name={id} className="field" {...input} /></div>;
 }
 
-/** The sign-in service is free of jargon only sometimes. */
+/** Turns the sign-in service's messages into plain words. */
 function plain(message: string): string {
   if (/invalid login/i.test(message)) return "That email and password don’t match.";
   if (/not confirmed/i.test(message)) return "Open the link in the email we sent you first.";
   if (/already registered/i.test(message)) return "There is already an account with this email. Sign in instead.";
+  if (/not authorized|sending .*email/i.test(message)) return "We can’t send email to that address yet, so the account can’t be finished. You can keep practicing without one, and your work stays on this device.";
   if (/rate limit|too many/i.test(message)) return "Too many tries. Wait a few minutes.";
   if (/fetch|network/i.test(message)) return "No connection. Check your internet and try again.";
   return message;
