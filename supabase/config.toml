@@ -21,7 +21,8 @@ additional_redirect_urls = ["http://localhost:3111/auth/callback**", "http://loc
 
 [auth.email]
 enable_signup = true
-enable_confirmations = true
+# The live project is the same, until it has an email provider.
+enable_confirmations = false
 max_frequency = "1s"
 
 [auth.rate_limit]

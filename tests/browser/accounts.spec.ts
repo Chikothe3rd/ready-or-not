@@ -26,8 +26,7 @@ async function signUp(page: Page, email: string, name = "Mwila Banda") {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel(/Password/).fill(PASSWORD);
   await page.getByRole("button", { name: "Create my account" }).click();
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-  await page.goto(await linkFromEmail(email, /confirm/i));
+  await expect(page).toHaveURL(/\/(dashboard|start)$/);
 }
 
 async function signIn(page: Page, email: string, password = PASSWORD) {
@@ -74,6 +73,18 @@ test("a new account without guest work is taken through setup once", async ({ pa
   await expect(page.getByRole("heading", { name: "Hello, Chanda" })).toBeVisible();
   await page.reload();
   await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("one address can have only one account", async ({ page, browser }) => {
+  const email = address();
+  await signUp(page, email);
+  const other = await (await browser.newContext()).newPage();
+  await other.goto("/signup");
+  await other.getByLabel("Full name").fill("Someone Else");
+  await other.getByLabel("Email").fill(email);
+  await other.getByLabel(/Password/).fill("another-password-789");
+  await other.getByRole("button", { name: "Create my account" }).click();
+  await expect(other.getByText("There is already an account with this email.")).toBeVisible();
 });
 
 test("results, documents and drafts are saved to the account, and private to it", async ({ page, browser }) => {

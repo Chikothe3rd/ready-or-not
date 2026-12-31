@@ -43,6 +43,13 @@ test("where an employer bans AI, no help is offered and the server refuses it", 
   expect((await request.post("/api/interviews/session", { data: { ...defend, statementSubmitted: true } })).status()).toBe(200);
 });
 
+test("password reset does not promise an email that cannot be sent", async ({ page }) => {
+  test.skip(process.env.NEXT_PUBLIC_EMAIL_READY === "1", "email is connected");
+  await page.goto("/reset");
+  await expect(page.getByRole("heading", { name: "We can’t reset passwords yet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send the link" })).toHaveCount(0);
+});
+
 test("visitors cannot reach the admin page or make themselves admin", async ({ page, request }) => {
   expect((await page.goto("/admin"))?.status()).toBe(404);
   expect((await request.get("/api/admin")).status()).toBe(403);

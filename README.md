@@ -64,13 +64,14 @@ For accounts, copy `.env.example` to `.env.local`, add your Supabase address and
 Every push runs both sets on GitHub:
 
 - **Logic** (33 tests): marking, dates, plans, progress, AI limits, and that every question has a valid answer.
-- **Browser** (21 tests, `tests/browser/`): setup, the daily session, timed tests, interviews and applications. They create accounts on a local Supabase that exists only for that run, open the emailed links, and check that one person cannot see another's documents. Every page is also checked on a 360 px phone and for accessibility.
+- **Browser** (23 tests, `tests/browser/`): setup, the daily session, timed tests, interviews and applications. They create accounts on a local Supabase that exists only for that run, reset a password by email, and check that one person cannot see another's documents. Every page is also checked on a 360 px phone and for accessibility.
 
 The account tests are skipped on your computer unless you run `npx supabase start`, build with its address and key, and set `MAIL_URL=http://127.0.0.1:54324`.
 
 ## Known limits
 
 - Closing dates were checked on 30 December 2026. Always check the employer's page.
+- Email addresses are not confirmed, and a forgotten password cannot be reset, until an email provider is connected.
 - The AI interviewer can be wrong. Ask a person to listen to you too.
 - Content is in English only.
 

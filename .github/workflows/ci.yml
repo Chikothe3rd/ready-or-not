@@ -30,6 +30,7 @@ jobs:
           . /tmp/supabase.env
           echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
           echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_EMAIL_READY=1" >> "$GITHUB_ENV"
           echo "MAIL_URL=http://127.0.0.1:54324" >> "$GITHUB_ENV"
 
       - run: npm run build

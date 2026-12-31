@@ -52,6 +52,9 @@ function useAuthForm(action: (data: FormData) => Promise<string | void>) {
   return { busy, error: error && <p className="note note-bad" role="alert">{error}</p>, onSubmit };
 }
 
+/** Set to "1" once an email provider is connected. Until then, no reset link would arrive. */
+const EMAIL_READY = process.env.NEXT_PUBLIC_EMAIL_READY === "1";
+
 const NO_ACCOUNTS = "Accounts aren’t set up on this copy of the site. You can still practice without one.";
 
 export function LoginForm({ confirmed }: { confirmed: boolean }) {
@@ -118,6 +121,7 @@ export function SignupForm({ tracks, guest }: { tracks: Array<{ slug: string; na
         <Field id="name" label="Full name" defaultValue={guest && guest.fullName !== "Graduate" ? guest.fullName : ""} required maxLength={100} autoComplete="name" />
         <Field id="email" label="Email" type="email" required autoComplete="email" />
         <Field id="password" label="Password (at least 8 characters)" type="password" required minLength={8} autoComplete="new-password" />
+        {!EMAIL_READY && <p className="note">Check your email address, and keep your password somewhere safe. We can’t reset a forgotten one yet.</p>}
         <div><label className="label" htmlFor="field">What did you study?</label>
           <select id="field" name="field" className="field" defaultValue={guest?.primaryDisciplineSlug ?? tracks[0]?.slug}>{tracks.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}</select></div>
         {form.error}
@@ -137,6 +141,16 @@ export function ResetForm() {
     if (error) return error.message;
     setSent(true);
   });
+  if (!EMAIL_READY) {
+    return (
+      <AuthPage title="We can’t reset passwords yet" intro="This site doesn’t send email yet. Try the passwords your browser has saved. If none work, you can keep practicing without an account.">
+        <div className="grid gap-3">
+          <Link href="/login" className="btn btn-main">Back to sign in</Link>
+          <Link href="/dashboard" className="btn btn-quiet">Practice without an account</Link>
+        </div>
+      </AuthPage>
+    );
+  }
   if (sent) return <AuthPage title="Check your email" intro="If there is an account with that address, a link is on its way. Open it on this device."><Link href="/login" className="btn btn-quiet w-full">Back to sign in</Link></AuthPage>;
   return (
     <AuthPage title="Reset your password" intro="We’ll email you a link.">

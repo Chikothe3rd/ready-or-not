@@ -24,7 +24,13 @@ In Supabase, under Authentication, URL Configuration, set the Site URL to the ad
 
 ## Email
 
-Supabase's own email service only writes to members of your Supabase team, two messages an hour. Before anyone else can sign up, connect an email provider under Authentication, Emails, SMTP Settings. [How to do it](https://supabase.com/docs/guides/auth/auth-smtp).
+Supabase's own email service only writes to members of your Supabase team, two messages an hour. So for now, "Confirm email" is off: people can sign up at once, addresses are not checked, and forgotten passwords cannot be reset.
+
+To fix that:
+
+1. Connect an email provider under Authentication, Emails, SMTP Settings. [How to do it](https://supabase.com/docs/guides/auth/auth-smtp).
+2. Set `NEXT_PUBLIC_EMAIL_READY=1` in Vercel and deploy again. Password reset then works.
+3. Turn "Confirm email" back on under Authentication, Sign In / Providers.
 
 ## Make yourself the admin
 
